@@ -35,12 +35,12 @@ return <main className="vx">
 <section className="main">
 {mode==='command'?<div className="command-page">
 <section className="scene-stage">
-<div className="scene-map"><CityMap cameras={cams} active={cam} onSelect={selectCamera} zones={showZones}/></div>
-<div className="scene-shade"/>
-<div className="scene-topline"><span><i/> LIVE CITY NETWORK</span><span>INDORE / MADHYA PRADESH</span></div>
-<div className="scene-copy"><small>VISIONNEX · COMMAND OVERVIEW</small><h2>City movement,<br/><em>in real time.</em></h2><p>Cross-camera visibility · Vehicle intelligence · Incident response</p><div className="scene-actions"><button className="primary-action" onClick={()=>M('tracking')}><ArrowLeftRight size={15}/> TRACE VEHICLE</button><button className="scene-ghost" onClick={()=>Zones(!showZones)}>{showZones?'HIDE ACTIVITY ZONES':'SHOW ACTIVITY ZONES'}</button></div></div>
-<div className="scene-readout"><span>NETWORK STATUS</span><strong><i/> OPERATIONAL</strong><small>04 / 05 CAMERAS CONNECTED</small><small>{clock.toLocaleTimeString('en-GB')} IST</small></div>
-<div className="scene-bottomline"><span>22.7196° N / 75.8577° E</span><span>MAP LAYERS <b>CAMERAS · ZONES · TRACKS</b></span></div>
+<div className="stage-toolbar"><span className="stage-brand">CITY NETWORK <b>/</b> INDORE</span><div className="stage-search"><Search size={14}/><input placeholder="Search camera, vehicle or location" value={plate} onChange={e=>P(e.target.value)}/></div><span className="stage-pill">LIVE NETWORK <i/> 04 / 05</span></div>
+<aside className="camera-selector"><div className="selector-heading">CAMERA LOCATIONS <small>05 NODES</small></div>{cams.map((c,i)=><button key={c.id} className={cam===c.id?'camera-choice selected':'camera-choice'} onClick={()=>selectCamera(c.id)}><span className="camera-thumb"><Video size={18}/><i/></span><span className="camera-choice-copy"><b>{c.name}</b><small>{c.id} · {c.status}</small></span><em>{c.n}</em></button>)}</aside>
+<div className="feature-visual">
+<div className="feature-feed"><video key={cam} autoPlay muted loop playsInline><source src={'https://videos.pexels.com/video-files/'+(['3121459','854213','3129671','854213','3121459'][cams.findIndex(x=>x.id===cam)])+'/'+(['3121459','854213','3129671','854213','3121459'][cams.findIndex(x=>x.id===cam)])+'-hd_1920_1080_25fps.mp4'}/></video><div className="feed-overlay"/><div className="feed-ident"><span><i/> {cam} / {cams.find(x=>x.id===cam)?.name}</span><b>LIVE · 14:32:08 IST</b></div><div className="feed-detection"><span>VEHICLE 0.98</span><b>{vehicle.id}</b></div><div className="feed-caption"><small>VISIONNEX / LIVE SURVEILLANCE</small><h2>See every movement.<br/><em>Connect every camera.</em></h2><p>Cross-camera tracking · Traffic intelligence · Incident response</p><button onClick={()=>M('tracking')}><ArrowLeftRight size={15}/> TRACE SELECTED VEHICLE</button></div><div className="feed-bottom"><span>22.7196° N / 75.8577° E</span><span>YOLO · BYTE TRACK · DEMO OVERLAY</span></div></div>
+<div className="view-switch"><span>CAMERA VIEW</span><button className="selected">LIVE</button><button onClick={()=>M('crowd')}>TRAFFIC</button><button onClick={()=>M('tracking')}>TRACK ROUTE</button></div>
+</div>
 </section>
 <section className="analytics-strip">
 <article className="analytics-card camera-card"><header><span><Video size={14}/> LIVE CAMERA GRID</span><button onClick={()=>PauseFeed(!paused)}>{paused?<Play size={13}/>:<Pause size={13}/>} {paused?'RESUME':'PAUSE'}</button></header><CameraWall cameras={cams} active={cam} onSelect={selectCamera} paused={paused}/></article>
