@@ -15,3 +15,55 @@
 @media(max-width:900px){.vx{grid-template-columns:54px minmax(0,1fr);grid-template-rows:58px minmax(0,1fr) 82px}.top{grid-column:2}.inspector{display:none}.main{grid-column:2}.hero{grid-template-columns:1fr minmax(150px,.5fr)}.command-workspace{grid-template-columns:1fr;grid-template-rows:360px 390px}.eventbar{grid-column:2;grid-template-columns:repeat(3,1fr)}.eventbar>b{display:none}.top-status{gap:10px}.top-status .health{display:none}}
 @media(max-width:620px){.top{padding:0 10px}.top h1{font-size:12px}.top h1 span,.top-brand small{display:none}.archive-trigger span,.archive-trigger kbd{display:none}.hero{grid-template-columns:1fr;padding:22px 17px}.hero-side{display:none}.hero h2{font-size:30px}.hero-metrics{grid-column:1/2;grid-template-columns:1fr 1fr}.hero-metric{padding:9px 0}.hero-metric+.hero-metric{padding-left:8px}.hero-metric:nth-child(3){padding-left:0}.hero-metric strong{font-size:14px}.command-workspace{grid-template-rows:330px 370px}.eventbar{grid-template-columns:repeat(3,1fr)}.eventbar>button{padding:6px;font-size:7px}.eventbar small{font-size:6px}.rail{padding:10px 5px}.brand-mark{width:35px;height:35px}.rail>button span{font-size:6px}.page{padding:20px 14px}.cards{grid-template-columns:1fr}.crowd-layout{grid-template-columns:1fr;height:auto}.crowd-layout .large-map{height:280px}.filters{flex-direction:column;align-items:stretch}.results article{gap:7px}.clip{width:68px}.results article button{font-size:0}.hero-actions{flex-wrap:wrap}.map-legend{gap:5px;font-size:6px}}
 .command-workspace.map-focus{grid-template-columns:minmax(0,1fr)}.command-workspace.map-focus .video-area{display:none}
+
+/* XPO-inspired spatial composition: hero canvas, right selection rail, bottom intelligence cards */
+.vx{grid-template-columns:76px minmax(0,1fr) 320px;grid-template-rows:68px minmax(0,1fr)}
+.top{grid-column:2/4;grid-row:1}
+.main{grid-column:2;grid-row:2;overflow:hidden}
+.inspector{grid-column:3;grid-row:2;min-height:0;border-left:1px solid var(--line);background:#fff}
+.eventbar{display:none}
+.command-page{height:100%;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 236px}
+.hero{grid-column:1;grid-row:1;min-height:0;height:100%;padding:38px 42px 22px;grid-template-columns:minmax(0,1fr) 280px;align-content:center}
+.hero h2{font-size:clamp(38px,4.1vw,64px);max-width:850px}
+.hero-copy>p{font-size:14px;max-width:620px}
+.hero-side{align-self:center}
+.hero-orbit{width:190px;height:190px}
+.hero-metrics{margin-top:25px}
+.hero-metric{padding-top:17px}
+.command-workspace{grid-column:1;grid-row:2;min-height:0;height:236px;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);overflow:hidden;border-top:1px solid var(--line)}
+.map-area,.video-area{min-height:0}
+.map-area .city-map{min-height:0}
+.camera-wall{min-height:0}
+.inspector>header{padding:20px 18px 16px}
+.inspector .plate-card{margin:15px}
+.inspector .registry{flex:1;overflow:auto}
+.inspector>footer{position:sticky;bottom:0;background:#fff}
+.command-workspace.map-focus{grid-template-columns:minmax(0,1fr)}
+.command-workspace.map-focus .video-area{display:none}
+@media(max-width:1050px){
+ .vx{grid-template-columns:62px minmax(0,1fr) 280px}
+ .hero{padding:25px 25px 18px;grid-template-columns:minmax(0,1fr) 210px}
+ .hero h2{font-size:clamp(32px,3.5vw,48px)}
+ .hero-orbit{width:145px;height:145px}
+ .command-page{grid-template-rows:minmax(0,1fr) 220px}
+ .command-workspace{height:220px}
+}
+@media(max-width:820px){
+ .vx{grid-template-columns:54px minmax(0,1fr);grid-template-rows:58px minmax(0,1fr)}
+ .top{grid-column:2;grid-row:1}
+ .main{grid-column:2;grid-row:2}
+ .inspector{display:none}
+ .hero{grid-template-columns:1fr minmax(130px,.4fr);padding:22px}
+ .hero h2{font-size:36px}
+ .command-page{grid-template-rows:minmax(0,1fr) 220px}
+ .command-workspace{grid-template-columns:1fr 1fr}
+}
+@media(max-width:620px){
+ .hero{grid-template-columns:1fr;padding:20px 16px}
+ .hero-side{display:none}
+ .hero h2{font-size:32px}
+ .hero-metrics{grid-template-columns:1fr 1fr}
+ .command-page{grid-template-rows:minmax(0,1fr) 300px}
+ .command-workspace{height:300px;grid-template-columns:1fr;grid-template-rows:1fr 1fr;overflow:auto}
+ .map-area,.video-area{min-height:145px}
+}
