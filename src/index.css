@@ -1,1 +1,19 @@
-@tailwind base;@tailwind components;@tailwind utilities;:root{font-family:"Space Grotesk",sans-serif;color:#0F172A;background:#F1F3F5;font-synthesis:none;text-rendering:optimizeLegibility}*{box-sizing:border-box}html,body,#root{width:100%;height:100%;margin:0}body{overflow:hidden}button{cursor:pointer}.font-mono,.tabular-nums{font-family:"JetBrains Mono",monospace;font-variant-numeric:tabular-nums}button:focus-visible,input:focus-visible{outline:2px solid #1D4ED8;outline-offset:2px}.leaflet-container{background:#E8ECEF;font-family:"JetBrains Mono",monospace}.leaflet-control-attribution{font-size:8px!important}::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#CBD5E1}@media(max-width:1279px){body{overflow:auto}#root{height:auto;min-height:100%}main{height:auto!important;min-height:100vh;overflow:visible!important}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@tailwind base;@tailwind components;@tailwind utilities;
+:root{font-family:"Space Grotesk",sans-serif;color:#0F172A;background:#F1F3F5;font-synthesis:none;text-rendering:optimizeLegibility}
+*{box-sizing:border-box}html,body,#root{width:100%;height:100%;margin:0}body{overflow:hidden}button{cursor:pointer}
+.font-mono,.tabular-nums{font-family:"JetBrains Mono",monospace;font-variant-numeric:tabular-nums}
+button:focus-visible,input:focus-visible{outline:2px solid #1D4ED8;outline-offset:2px}
+.leaflet-container{background:#E8ECEF;font-family:"JetBrains Mono",monospace}.leaflet-control-attribution{font-size:8px!important}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#CBD5E1}
+.brand-mark{color:#fff;background:linear-gradient(145deg,#1D4ED8 0%,#0F766E 55%,#D97706 100%);border-color:#1D4ED8!important}
+.metrics-rail{background:linear-gradient(90deg,#fff 0%,#f8fbff 40%,#fff 100%)}
+.metric-card{position:relative;overflow:hidden;padding-top:10px;padding-bottom:10px}
+.metric-card:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:#2563eb}
+.metric-green:before{background:#059669}.metric-amber:before{background:#D97706}
+.metric-blue{background:linear-gradient(100deg,rgba(219,234,254,.36),transparent 78%)}
+.metric-green{background:linear-gradient(100deg,rgba(209,250,229,.42),transparent 78%)}
+.metric-amber{background:linear-gradient(100deg,rgba(254,243,199,.52),transparent 78%)}
+.event-card{border-left-width:3px!important;background:linear-gradient(100deg,#fff7ed,#fff 85%)}
+.leaflet-tooltip{border:1px solid #cbd5e1!important;border-radius:3px!important;box-shadow:none!important;color:#0f172a!important}
+@media(max-width:1279px){body{overflow:auto}#root{height:auto;min-height:100%}main{height:auto!important;min-height:100vh;overflow:visible!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
