@@ -61,6 +61,8 @@ app = FastAPI(
     description="Video ingestion and hybrid UVH-26 vehicle + YOLO26x people/signal detection with ByteTrack. Outputs are research/demo results, not authenticated evidence.",
 )
 app.include_router(demo_router)
+from app.kaggle_api import router as kaggle_router  # noqa: E402
+app.include_router(kaggle_router)
 
 app.add_middleware(
     CORSMiddleware,
