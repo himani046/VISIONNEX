@@ -1,74 +1,172 @@
-import {useEffect,useMemo,useState} from 'react';
-import {AnimatePresence,motion} from 'framer-motion';
-import {Activity,AlertTriangle,Archive,ArrowLeftRight,Camera,Crosshair,Map as MapIcon,Radio,Search,Shield,Users,Video,X,ChevronRight,Maximize2,SlidersHorizontal,Play,Pause,ScanEye,LocateFixed,Clock3,Wifi,Command as CommandIcon} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Activity, AlertTriangle, Archive, Camera, CheckCircle2, ChevronRight, CircleDot, Crosshair, Database, FileVideo, Loader2, MapPin, RefreshCw, Search, Shield, Upload, Video, Wifi, X } from 'lucide-react';
 import CityMap from './features/CityMap';
-import CameraWall from './features/CameraWall';
+import { api } from './services/api';
 import './styles/command.css';
+import './styles/live-app.css';
 
-const cams=[
-{id:'CAM-01',name:'Rajwada Chowk',lat:22.7196,lng:75.8577,n:18,status:'ONLINE'},
-{id:'CAM-02',name:'Vijay Nagar Square',lat:22.7533,lng:75.8937,n:12,status:'ONLINE'},
-{id:'CAM-03',name:'Bhawarkua',lat:22.6908,lng:75.8651,n:23,status:'ONLINE'},
-{id:'CAM-04',name:'Palasia',lat:22.7278,lng:75.8872,n:9,status:'ONLINE'},
-{id:'CAM-05',name:'Sarwate Bus Stand',lat:22.7174,lng:75.8628,n:14,status:'STANDBY'}];
-const cars=[
-{id:'VX-2041',plate:'MP09-AB-4821',kind:'Passenger vehicle',cam:'CAM-04',time:'14:32:08',score:98.4,route:['CAM-01','CAM-04','CAM-02']},
-{id:'VX-2042',plate:'MH12-QX-1094',kind:'Heavy vehicle',cam:'CAM-02',time:'14:29:51',score:96.7,route:['CAM-03','CAM-02']},
-{id:'VX-2043',plate:'DL8C-KT-7720',kind:'Passenger vehicle',cam:'CAM-01',time:'14:26:17',score:94.1,route:['CAM-01','CAM-05']}];
-const alerts=[
-['AL-042','Crowd density threshold exceeded','Rajwada Gate 2','14:32:04','CRITICAL'],
-['AL-041','Vehicle entered restricted geofence','Palasia Square','14:29:18','WARNING'],
-['AL-039','Flagged registration detected','Bhawarkua','14:24:52','CRITICAL']];
-const modes=[['command',Crosshair,'COMMAND'],['tracking',ArrowLeftRight,'TRACKING'],['crowd',Users,'CROWD / TRAFFIC'],['evidence',Archive,'EVIDENCE']];
-const rise={hidden:{opacity:0,y:18},show:{opacity:1,y:0,transition:{duration:.5,ease:[.22,1,.36,1]}}};
-function Metric({label,value,detail,icon:Icon}){return <motion.div className="hero-metric" variants={rise}><span className="metric-icon"><Icon size={15}/></span><div><small>{label}</small><strong>{value}</strong><em>{detail}</em></div></motion.div>}
-export default function App(){
-const[mode,M]=useState('command'),[cam,C]=useState('CAM-01'),[vehicle,V]=useState(cars[0]),[plate,P]=useState(''),[kind,K]=useState('ALL'),[threshold,T]=useState(.5),[clock,Q]=useState(new Date()),[drawer,D]=useState(false),[paused,PauseFeed]=useState(false),[mapExpanded,MapExpanded]=useState(false),[showZones,Zones]=useState(true),[toast,Toast]=useState('');
-useEffect(()=>{let t=setInterval(()=>Q(new Date()),1000);return()=>clearInterval(t)},[]);
-useEffect(()=>{let f=e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();M('evidence')}if(e.key==='Escape'){D(false);MapExpanded(false)}};window.addEventListener('keydown',f);return()=>window.removeEventListener('keydown',f)},[]);
-const found=useMemo(()=>cars.filter(x=>(!plate||x.plate.toLowerCase().includes(plate.toLowerCase()))&&(kind==='ALL'||kind==='CAR'&&x.kind==='Passenger vehicle'||kind==='TRUCK'&&x.kind==='Heavy vehicle')),[plate,kind]);
-const notify=(s)=>{Toast(s);window.setTimeout(()=>Toast(''),2400)};
-const selectCamera=id=>{C(id);notify(cams.find(x=>x.id===id)?.name+' selected')};
-return <main className="vx">
-<header className="top-dock">
-  <a className="dock-brand" href="#command-section" onClick={e=>{e.preventDefault();M('command');document.getElementById('command-section')?.scrollIntoView({behavior:'smooth'})}}>
-    <span className="dock-mark"><Crosshair size={16}/></span><span><b>VISIONNEX</b></span>
-  </a>
-  <nav className="dock-nav" aria-label="Primary navigation">
-    {modes.map(([id,I,label])=><motion.button key={id} className={mode===id?'dock-item active':'dock-item'} onClick={()=>{M(id);document.getElementById(id+'-section')?.scrollIntoView({behavior:'smooth',block:'start'})}} whileHover={{y:-4,scale:1.07}} whileTap={{scale:.96}} transition={{type:'spring',stiffness:420,damping:24}}>
-      <I size={13}/><span>{label}</span>{mode===id&&<motion.i layoutId="dockActive" transition={{type:'spring',stiffness:400,damping:32}}/>}
-    </motion.button>)}
-  </nav>
-  <div className="dock-status"><span><i/> 04 / 05 NODES</span><time>{clock.toLocaleTimeString('en-IN',{hour12:false})} IST</time><button onClick={()=>{M('evidence');document.getElementById('evidence-section')?.scrollIntoView({behavior:'smooth'})}}><Search size={13}/> ARCHIVE <kbd>⌘ K</kbd></button></div>
-</header>
+const formatTime = (value) => value ? new Date(value).toLocaleString() : '—';
+const pretty = (value) => String(value || '').replaceAll('_', ' ').toUpperCase();
 
-<section className="main">
-<div id="command-section" className="command-page">
-<section className="scene-stage">
-<div className="stage-toolbar"><span className="stage-brand">CITY NETWORK <b>/</b> INDORE</span><div className="stage-search"><Search size={14}/><input placeholder="Search camera, vehicle or location" value={plate} onChange={e=>P(e.target.value)}/></div><span className="stage-pill">LIVE NETWORK <i/> 04 / 05</span></div>
-<aside className="camera-selector"><div className="selector-heading">CAMERA LOCATIONS <small>05 NODES</small></div>{cams.map((c,i)=><button key={c.id} className={cam===c.id?'camera-choice selected':'camera-choice'} onClick={()=>selectCamera(c.id)}><span className="camera-thumb"><Video size={18}/><i/></span><span className="camera-choice-copy"><b>{c.name}</b><small>{c.id} · {c.status}</small></span><em>{c.n}</em></button>)}</aside>
-<div className="feature-visual">
-<div className="feature-feed"><video key={cam} autoPlay muted loop playsInline><source src={'https://videos.pexels.com/video-files/'+(['3121459','854213','3129671','854213','3121459'][cams.findIndex(x=>x.id===cam)])+'/'+(['3121459','854213','3129671','854213','3121459'][cams.findIndex(x=>x.id===cam)])+'-hd_1920_1080_25fps.mp4'}/></video><div className="feed-overlay"/><div className="feed-ident"><span><i/> {cam} / {cams.find(x=>x.id===cam)?.name}</span><b>LIVE · 14:32:08 IST</b></div><div className="feed-detection"><span>VEHICLE 0.98</span><b>{vehicle.id}</b></div><div className="feed-caption"><small>VISIONNEX / LIVE SURVEILLANCE</small><h2>See every movement.<br/><em>Connect every camera.</em></h2><p>Cross-camera tracking · Traffic intelligence · Incident response</p><button onClick={()=>M('tracking')}><ArrowLeftRight size={15}/> TRACE SELECTED VEHICLE</button></div><div className="feed-bottom"><span>22.7196° N / 75.8577° E</span><span>YOLO · BYTE TRACK · DEMO OVERLAY</span></div></div>
-<div className="view-switch"><span>CAMERA VIEW</span><button className="selected">LIVE</button><button onClick={()=>M('crowd')}>TRAFFIC</button><button onClick={()=>M('tracking')}>TRACK ROUTE</button></div>
-</div>
-</section>
-<section className="analytics-strip">
-<article className="analytics-card metric-analytics"><header><span><AlertTriangle size={14}/> INCIDENT & SAFETY</span><small>LAST 60 MIN</small></header><div className="analytics-number">03 <small>OPEN INCIDENTS</small></div><div className="safety-scale"><span>LOW</span><i/><i/><i/><i/><i/><span>HIGH</span></div><div className="analytics-foot"><span>CRITICAL EVENTS</span><b>02</b></div><div className="analytics-foot"><span>WARNINGS</span><b>01</b></div><div className="analytics-foot"><span>RESPONSE STATUS</span><b>MONITORING</b></div></article>
-<article className="analytics-card traffic-analytics"><header><span><Activity size={14}/> TRAFFIC FLOW</span><small>LIVE SNAPSHOT</small></header><div className="analytics-number">1,284 <small>ESTIMATED PEDESTRIANS</small></div><div className="mini-bars">{[32,52,41,70,48,83,60,45,72,56,90,62,74,49,67,86].map((n,i)=><i key={i} style={{height:n+'%'}}/>)}</div><div className="analytics-foot"><span>DENSITY INDEX</span><b>0.78 / ELEVATED</b></div><div className="analytics-foot"><span>VEHICLES TRACKED</span><b>076</b></div></article>
-<article className="analytics-card route-analytics"><header><span><MapIcon size={14}/> CAMERA NETWORK MAP</span><button onClick={()=>M('crowd')}>EXPAND <Maximize2 size={11}/></button></header><div className="route-map-preview"><CityMap cameras={cams} active={cam} onSelect={selectCamera} route={vehicle.route} zones={false}/></div><div className="analytics-foot"><span>ACTIVE ROUTE</span><b>{vehicle.route.join(' → ')}</b></div></article>
-</section>
-</div><div className="workspace-sections">
-<section id="tracking-section" className="workspace-section"><div className="section-heading"><div><small>IDENTITY CORRELATION / 02</small><h2>Cross-camera tracking</h2><p>Follow a vehicle's observed path across the city network.</p></div><b>TRACKING</b></div><div className="cards">{cars.map(x=><motion.button layout key={x.id} className={vehicle.id===x.id?'chosen':''} onClick={()=>{V(x);C(x.route.at(-1));notify(x.id+' selected')}}><small>{x.id} / {x.score}% MATCH</small><h3>{x.plate}</h3><div className="hops">{x.route.map((id,i)=><span key={id}>{id}{i<x.route.length-1?' → ':''}</span>)}</div><p>{x.kind} · {x.time}</p></motion.button>)}</div><div className="section-map"><CityMap cameras={cams} active={cam} onSelect={selectCamera} route={vehicle.route}/></div></section>
-<section id="crowd-section" className="workspace-section"><div className="section-heading"><div><small>BEHAVIOURAL INTELLIGENCE / 03</small><h2>Crowd & traffic intelligence</h2><p>Density, activity zones and emerging events across monitored locations.</p></div><b>LIVE SNAPSHOT</b></div><div className="crowd-layout"><div className="section-map"><CityMap cameras={cams} active={cam} onSelect={selectCamera} heat/></div><div className="alerts"><div className="big-metric"><small>ESTIMATED PEDESTRIANS</small><strong>1,284</strong><span>+34% / 90 SEC</span></div><div className="big-metric"><small>TRAFFIC DENSITY INDEX</small><strong>0.78</strong><span>RAJWADA / ELEVATED</span></div>{alerts.map(a=><article key={a[0]}><i className={a[4].toLowerCase()}/><div><b>{a[1]}</b><small>{a[2]} · {a[3]}</small><p>{a[0]} / {a[4]}</p></div></article>)}</div></div></section>
-<section id="evidence-section" className="workspace-section"><div className="section-heading"><div><small>FORENSIC RETRIEVAL / 04</small><h2>Evidence archive</h2><p>Search demonstration records by registration and object class.</p></div><b>DEMO RECORDS</b></div><div className="filters"><label>REGISTRATION<input value={plate} onChange={e=>P(e.target.value)} placeholder="MP09-AB-4821"/></label><label>OBJECT CLASS<select value={kind} onChange={e=>K(e.target.value)}><option value="ALL">ALL OBJECTS</option><option value="CAR">CAR</option><option value="TRUCK">TRUCK</option></select></label><button onClick={()=>{P('');K('ALL')}}><X size={14}/> CLEAR FILTERS</button></div><div className="results">{found.map(x=><article key={x.id}><div className="clip"><Video/>DEMO RECORD</div><div><small>{x.id} · {x.cam} · {x.time}</small><h3>{x.plate}</h3><p>{x.kind} · similarity {x.score}%</p></div><button onClick={()=>{V(x);D(true)}}>INSPECT <ChevronRight/></button></article>)}{!found.length&&<p className="empty-state">No demonstration records match those filters.</p>}</div></section></div>
-</section>
+export default function App() {
+  const [health, setHealth] = useState('checking');
+  const [cameras, setCameras] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [events, setEvents] = useState([]);
+  const [jobs, setJobs] = useState([]);
+  const [activeJob, setActiveJob] = useState('');
+  const [job, setJob] = useState(null);
+  const [detections, setDetections] = useState([]);
+  const [searchText, setSearchText] = useState('');
+  const [objectType, setObjectType] = useState('all');
+  const [selectedCamera, setSelectedCamera] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [file, setFile] = useState(null);
+  const [cameraForm, setCameraForm] = useState({ name: '', location: '', latitude: '', longitude: '' });
+  const [registering, setRegistering] = useState(false);
 
-<aside className="inspector">
-<header className="track-panel-head"><small>OBJECT INTELLIGENCE</small><h2>Tracked objects <span>03</span></h2><p>Vehicles identified across the camera network</p></header>
-<div className="track-stack">{cars.map(x=><button key={x.id} className={vehicle.id===x.id?'track-card selected-track':'track-card'} onClick={()=>{V(x);C(x.cam)}}><div className="track-card-visual"><Video size={18}/><span>DETECTED</span></div><div className="track-card-info"><small>{x.id} · {x.score}% MATCH</small><b>{x.plate}</b><span>{x.kind} · {x.cam}</span></div><ChevronRight size={14}/></button>)}</div>
-<div className="selected-details"><div className="detail-title"><span>SELECTED OBJECT</span><b>{vehicle.id}</b></div><div className="plate-card"><small>ANPR / REGISTRATION</small><strong>{vehicle.plate}</strong><span>DEMO RECORD · INDIA</span></div><div className="facts"><span>OBJECT CLASS<b>{vehicle.kind}</b></span><span>SIMILARITY<b>{vehicle.score}%</b></span><span>LAST CAMERA<b>{vehicle.cam}</b></span><span>LAST SEEN<b>{vehicle.time}</b></span></div><div className="threshold"><label>DETECTION THRESHOLD <b>{threshold.toFixed(2)}</b></label><input type="range" min=".5" max=".99" step=".01" value={threshold} onChange={e=>T(+e.target.value)}/></div></div>
-<footer><Shield size={14}/> DEMONSTRATION DATA · NOT AUTHENTICATED EVIDENCE</footer></aside>
-<AnimatePresence>{drawer&&<motion.div className="scrim" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onClick={()=>D(false)}><motion.div className="drawer" initial={{x:400}} animate={{x:0}} exit={{x:400}} onClick={e=>e.stopPropagation()}><button onClick={()=>D(false)}><X/></button><small>OBJECT DOSSIER / {vehicle.id}</small><h2>{vehicle.plate}</h2><div className="clip large"><Video/>NO SOURCE CLIP CONNECTED</div><p>This prototype contains synthetic metadata only. It does not export authenticated evidence.</p></motion.div></motion.div>}</AnimatePresence>
-<AnimatePresence>{toast&&<motion.div className="toast" initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0,y:8}}><Activity size={14}/>{toast}</motion.div>}</AnimatePresence>
-</main>
+  const loadDashboard = useCallback(async () => {
+    try {
+      const [cameraData, summaryData, eventData, healthData] = await Promise.all([
+        api.cameras(), api.summary(), api.events(), api.health(),
+      ]);
+      setCameras(cameraData.items || []);
+      setSummary(summaryData);
+      setEvents(eventData.items || []);
+      setHealth(healthData.status === 'ok' ? 'online' : 'offline');
+    } catch (err) {
+      setHealth('offline');
+      setError(err.message || 'Cannot reach the VISIONNEX API.');
+    }
+  }, []);
+
+  useEffect(() => { loadDashboard(); }, [loadDashboard]);
+
+  useEffect(() => {
+    if (!activeJob) return undefined;
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const [jobData, detectionData] = await Promise.all([api.job(activeJob), api.detections(activeJob)]);
+        if (cancelled) return;
+        setJob(jobData);
+        setDetections(detectionData.items || []);
+        if (['completed', 'failed'].includes(jobData.status)) {
+          loadDashboard();
+        }
+      } catch (err) {
+        if (!cancelled) setError(err.message);
+      }
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 2500);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [activeJob, loadDashboard]);
+
+  const cameraPoints = useMemo(() => cameras.map((camera) => ({
+    id: camera.id, name: camera.name, lat: camera.latitude, lng: camera.longitude,
+    status: camera.status, n: 0,
+  })), [cameras]);
+
+  const visibleDetections = useMemo(() => detections.filter((item) => {
+    const matchesType = objectType === 'all' || item.object_type === objectType;
+    const text = searchText.trim().toLowerCase();
+    const matchesText = !text || [item.class_name, item.object_type, item.track_id, item.frame]
+      .some((value) => String(value ?? '').toLowerCase().includes(text));
+    return matchesType && matchesText;
+  }), [detections, objectType, searchText]);
+
+  const handleUpload = async (event) => {
+    event.preventDefault();
+    if (!file) return;
+    setUploading(true); setError(''); setNotice('');
+    try {
+      const result = await api.upload(file);
+      setActiveJob(result.job_id);
+      setJob({ id: result.job_id, filename: file.name, status: result.status, processed_frames: 0, total_frames: 0, detection_count: 0 });
+      setDetections([]);
+      setNotice('Video accepted. The backend inference service is processing it.');
+      setFile(null);
+      event.target.reset();
+    } catch (err) {
+      setError(err.message || 'Video upload failed.');
+    } finally { setUploading(false); }
+  };
+
+  const handleRegisterCamera = async (event) => {
+    event.preventDefault();
+    setRegistering(true); setError('');
+    try {
+      await api.registerCamera({
+        ...cameraForm, latitude: Number(cameraForm.latitude), longitude: Number(cameraForm.longitude),
+      });
+      setCameraForm({ name: '', location: '', latitude: '', longitude: '' });
+      setNotice('Camera registered.');
+      await loadDashboard();
+    } catch (err) { setError(err.message || 'Camera registration failed.'); }
+    finally { setRegistering(false); }
+  };
+
+  const selectJob = (id) => { setActiveJob(id); setError(''); };
+  const eventCount = summary?.open_events ?? events.filter((item) => item.status === 'OPEN').length;
+  const totalDetections = summary?.detections_by_type?.reduce((sum, item) => sum + item.records, 0) ?? 0;
+
+  return <main className="vx live-app">
+    <header className="top-dock">
+      <a className="dock-brand" href="#overview"><span className="dock-mark"><Crosshair size={16}/></span><b>VISIONNEX</b></a>
+      <nav className="dock-nav"><a className="dock-item active" href="#overview">OVERVIEW</a><a className="dock-item" href="#ingestion">VIDEO INGESTION</a><a className="dock-item" href="#cameras">CAMERAS</a><a className="dock-item" href="#observations">OBSERVATIONS</a><a className="dock-item" href="#events">EVENTS</a></nav>
+      <div className="dock-status"><span className={health === 'online' ? 'api-state online' : 'api-state'}><i/> API {health.toUpperCase()}</span><button onClick={loadDashboard}><RefreshCw size={13}/> REFRESH</button></div>
+    </header>
+
+    <div className="live-shell">
+      <section id="overview" className="live-hero">
+        <div><small className="eyebrow">VIDEO INTELLIGENCE / RESEARCH DEMO</small><h1>See the network.<br/><em>Understand the movement.</em></h1><p>Upload authorized footage, run the hybrid detection pipeline and inspect the observations persisted by VISIONNEX.</p></div>
+        <div className="hero-status"><span><i/> {health === 'online' ? 'BACKEND CONNECTED' : 'BACKEND DISCONNECTED'}</span><small>{api.baseUrl}</small></div>
+      </section>
+
+      {error && <div className="live-alert error"><AlertTriangle size={16}/><span>{error}</span><button onClick={() => setError('')}><X size={15}/></button></div>}
+      {notice && <div className="live-alert success"><CheckCircle2 size={16}/><span>{notice}</span><button onClick={() => setNotice('')}><X size={15}/></button></div>}
+
+      <section className="live-metrics">
+        <article><span><Camera size={16}/></span><small>REGISTERED CAMERAS</small><strong>{summary?.registered_cameras ?? cameras.length}</strong></article>
+        <article><span><Database size={16}/></span><small>DETECTION RECORDS</small><strong>{totalDetections.toLocaleString()}</strong></article>
+        <article><span><Archive size={16}/></span><small>PROCESSING JOBS</small><strong>{summary?.jobs?.total ?? '—'}</strong></article>
+        <article><span><AlertTriangle size={16}/></span><small>OPEN EVENT CANDIDATES</small><strong>{eventCount}</strong></article>
+      </section>
+
+      <section id="ingestion" className="live-panel ingestion-panel">
+        <div className="panel-heading"><div><small className="eyebrow">01 / INGESTION</small><h2>Process a video</h2><p>The API accepts a file and queues it for the configured UVH-26 + YOLO26x inference service.</p></div><span className="panel-tag"><Wifi size={13}/> PERSISTENT API</span></div>
+        <form className="upload-form" onSubmit={handleUpload}>
+          <label className="file-drop"><FileVideo size={25}/><strong>{file?.name || 'Choose a traffic video'}</strong><small>MP4, AVI, MOV, MKV or M4V · maximum 500 MB</small><input type="file" accept=".mp4,.avi,.mov,.mkv,.m4v,video/*" onChange={(e) => setFile(e.target.files?.[0] || null)}/></label>
+          <button className="primary-action" type="submit" disabled={!file || uploading || health !== 'online'}>{uploading ? <Loader2 className="spin" size={16}/> : <Upload size={16}/>} {uploading ? 'UPLOADING…' : 'UPLOAD & PROCESS'}</button>
+        </form>
+        {job && <div className="job-card"><div className="job-title"><div><small>ACTIVE PROCESSING JOB</small><strong>{job.filename || job.id}</strong></div><span className={'job-status ' + job.status}>{pretty(job.status)}</span></div><div className="job-stats"><span>Frames <b>{job.processed_frames ?? 0} / {job.total_frames || '—'}</b></span><span>Detection records <b>{job.detection_count ?? detections.length}</b></span><span>Created <b>{formatTime(job.created_at)}</b></span></div>{job.total_frames > 0 && <div className="progress-track"><i style={{width: Math.min(100, ((job.processed_frames || 0) / job.total_frames) * 100) + '%'}}/></div>}{job.status === 'failed' && <p className="job-error">{job.error}</p>}{job.status === 'completed' && <p className="job-complete"><CheckCircle2 size={14}/> Processing completed. Observations loaded from SQLite.</p>}</div>}
+      </section>
+
+      <div className="live-columns">
+        <section id="cameras" className="live-panel">
+          <div className="panel-heading"><div><small className="eyebrow">02 / CAMERA REGISTRY</small><h2>Camera network</h2><p>Registered locations stored in SQLite.</p></div><span className="panel-tag">{cameras.length} NODES</span></div>
+          {cameraPoints.length > 0 ? <CityMap cameras={cameraPoints} active={selectedCamera || cameraPoints[0]?.id} onSelect={setSelectedCamera} zones={false}/> : <div className="empty-map"><MapPin size={24}/><b>No cameras registered</b><span>Add a camera below to populate the map.</span></div>}
+          <div className="camera-list">{cameras.map((camera) => <div key={camera.id} className="camera-row"><span className="camera-dot"/><div><b>{camera.name}</b><small>{camera.id} · {camera.location}</small></div><select aria-label={'Status for ' + camera.name} value={camera.status} onChange={async (e) => { try { await api.cameraStatus(camera.id, e.target.value); await loadDashboard(); } catch (err) { setError(err.message); } }}><option>ONLINE</option><option>STANDBY</option><option>OFFLINE</option></select></div>)}</div>
+          <form className="camera-register" onSubmit={handleRegisterCamera}><h3>Register a camera</h3><div className="form-grid"><input required minLength="2" placeholder="Camera name" value={cameraForm.name} onChange={(e)=>setCameraForm({...cameraForm,name:e.target.value})}/><input required placeholder="Location" value={cameraForm.location} onChange={(e)=>setCameraForm({...cameraForm,location:e.target.value})}/><input required type="number" step="any" min="-90" max="90" placeholder="Latitude" value={cameraForm.latitude} onChange={(e)=>setCameraForm({...cameraForm,latitude:e.target.value})}/><input required type="number" step="any" min="-180" max="180" placeholder="Longitude" value={cameraForm.longitude} onChange={(e)=>setCameraForm({...cameraForm,longitude:e.target.value})}/></div><button className="secondary-action" disabled={registering}>{registering ? 'SAVING…' : 'ADD CAMERA'}</button></form>
+        </section>
+
+        <section id="observations" className="live-panel">
+          <div className="panel-heading"><div><small className="eyebrow">03 / DETECTION OUTPUT</small><h2>Observed objects</h2><p>Frame-level records returned by the hybrid detector.</p></div><span className="panel-tag">{detections.length} LOADED</span></div>
+          <div className="job-picker"><label>PROCESSING JOB<select value={activeJob} onChange={(e)=>selectJob(e.target.value)}><option value="">Select an active/recent job</option>{jobs.map((item)=><option key={item.id} value={item.id}>{item.filename} · {item.status}</option>)}</select></label><button onClick={loadDashboard}><RefreshCw size={13}/></button></div>
+          <div className="observation-filters"><label><Search size={14}/><input placeholder="Search class, track ID or frame" value={searchText} onChange={(e)=>setSearchText(e.target.value)}/></label><select value={objectType} onChange={(e)=>setObjectType(e.target.value)}><option value="all">All objects</option><option value="vehicle">Vehicles</option><option value="person">People</option><option value="traffic_light">Traffic lights</option></select></div>
+          <div className="observation-list">{visibleDetections.slice(0,100).map((item,index)=><article key={item.id || index}><div className="observation-icon"><CircleDot size={16}/></div><div><b>{item.class_name}</b><small>{pretty(item.object_type)} · Frame {item.frame} · {Number(item.timestamp_sec).toFixed(2)} sec</small></div><span className="confidence">{(item.confidence*100).toFixed(1)}%</span><span className="track-id">ID {item.track_id ?? '—'}</span></article>)}{!visibleDetections.length && <div className="empty-state">{activeJob ? 'No detections loaded for this job yet.' : 'Upload a video and select its processing job to view detections.'}</div>}</div>
+          <small className="data-note">Track IDs are local to a single video job; they are not cross-camera identities.</small>
+        </section>
+      </div>
+
+      <section id="events" className="live-panel events-panel">
+        <div className="panel-heading"><div><small className="eyebrow">04 / EVENT REVIEW</small><h2>Event candidates</h2><p>Rule-generated candidates require human review; they are not confirmed incidents.</p></div><span className="panel-tag">{events.length} RECORDS</span></div>
+        <div className="event-list">{events.map((item)=><article key={item.id}><span className={'severity ' + item.severity.toLowerCase()}/><div><b>{pretty(item.event_type)}</b><p>{item.description}</p><small>{item.id} · {formatTime(item.created_at)} · {item.job_id || 'No linked job'}</small></div><span className="event-status">{item.status}</span>{item.status === 'OPEN' && <button onClick={async()=>{try{await api.updateEvent(item.id,'REVIEWED');await loadDashboard();}catch(err){setError(err.message);}}}>MARK REVIEWED <ChevronRight size={13}/></button>}</article>)}{!events.length&&<div className="empty-state">No event candidates have been generated yet.</div>}</div>
+      </section>
+      <footer className="live-footer"><Shield size={14}/> RESEARCH DEMONSTRATION · Process only footage you are authorized to use. Outputs are not authenticated evidence.</footer>
+    </div>
+  </main>;
 }
