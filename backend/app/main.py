@@ -210,9 +210,9 @@ def persist_job(job: dict[str, Any]) -> None:
     with db() as con:
         con.execute("""
         INSERT OR REPLACE INTO jobs
-        (id, filename, status, created_at, completed_at, total_frames, processed_frames, detection_count, error, source_path)
-        VALUES (:id, :filename, :status, :created_at, :completed_at, :total_frames, :processed_frames, :detection_count, :error, :source_path)
-        """, {**job, "source_path": job.get("video_path") or job.get("source_path")})
+        (id, filename, status, created_at, completed_at, total_frames, processed_frames, detection_count, error, source_path, camera_id)
+        VALUES (:id, :filename, :status, :created_at, :completed_at, :total_frames, :processed_frames, :detection_count, :error, :source_path, :camera_id)
+        """, {**job, "source_path": job.get("video_path") or job.get("source_path"), "camera_id": job.get("camera_id")})
 
 
 def _run_inference(job_id: str, video_path: str) -> None:
