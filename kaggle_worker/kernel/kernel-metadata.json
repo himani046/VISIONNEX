@@ -1,6 +1,6 @@
 {
   "id": "YOUR_KAGGLE_USERNAME/visionnex-batch-worker",
-  "title": "VISIONNEX Batch GPU Worker",
+  "title": "VISIONNEX Batch Worker",
   "code_file": "worker.py",
   "language": "python",
   "kernel_type": "script",
