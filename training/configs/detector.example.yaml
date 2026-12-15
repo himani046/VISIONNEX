@@ -1,0 +1,12 @@
+# Template only. Replace paths and names after inspecting the official dataset annotations.
+path: /content/drive/MyDrive/VISIONNEX-Research/datasets/processed/indian_vehicle_detection
+train: images/train
+val: images/val
+test: images/test
+
+# Replace this example mapping with the exact verified class order from the converted labels.
+names:
+  0: car
+  1: bus
+  2: truck
+  3: motorcycle
