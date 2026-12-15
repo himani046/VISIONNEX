@@ -122,6 +122,12 @@ def _import_chunk(
     with _db() as con:
         for video_id, status in statuses.items():
             job_id = job_map[video_id]
+            current = con.execute("SELECT status FROM jobs WHERE id=?", (job_id,)).fetchone()
+            # A user may cancel from the dashboard while the remote Kaggle
+            # kernel is still running. Never let late worker output resurrect
+            # a cancelled job or overwrite its terminal state.
+            if current is not None and current["status"] == "cancelled":
+                continue
             state = status["status"]
             con.execute("""UPDATE jobs SET status=?, total_frames=?, processed_frames=?,
                 detection_count=?, error=?, completed_at=? WHERE id=?""",
