@@ -1,60 +1,47 @@
 # VISIONNEX Backend — Current Prototype
 
-VISIONNEX is a unified AI framework for **cross-camera tracking, event intelligence and evidence retrieval**. The backend must be developed against the complete approved synopsis, not as a vehicle-detection-only application.
+VISIONNEX is a unified AI framework for cross-camera tracking, event intelligence and evidence retrieval. The backend is developed in staged milestones against backend/SYNOPSIS_ALIGNMENT.md.
 
-**Implementation contract:** [Synopsis alignment and milestone plan](SYNOPSIS_ALIGNMENT.md). That document maps every synopsis capability to implementation status, acceptance criteria, datasets and evaluation metrics. Read it before adding backend modules.
+## Current hybrid inference prototype
 
-## Current prototype (not the complete synopsis)
+This service accepts an authorized video file, decodes it with OpenCV, runs the same two-stream detector used in the Colab experiments, tracks vehicles and people independently with supervision ByteTrack, and stores typed frame-level detections in SQLite.
 
-This service accepts an authorized video file, decodes it with OpenCV, runs the VISIONNEX hybrid detector (UVH-26 DAMO-YOLO-L vehicle stream + YOLO26x person/traffic-light stream), uses independent ByteTrack states, and stores typed frame-level detections in SQLite.
+1. Vehicle stream: native UVH-26 DAMO-YOLO-L checkpoint (.pth), DAMO-YOLO Infer class, 640 × 640 input, confidence 0.25, class-agnostic torchvision NMS IoU 0.85.
+2. Person/signal stream: YOLO26x COCO, classes Person (0) and Traffic Light (9), image size 960, person confidence 0.30, traffic-light confidence 0.25.
+3. Tracking: separate ByteTrack instances, activation threshold 0.25, lost buffer 45, frame rate 30. Trackers reset for each uploaded video job. Traffic lights are not tracked.
 
-Implemented prototype endpoints:
-- `GET /health` — service health
-- `GET /api/v1/models` — configured model/tracker settings
-- `POST /api/v1/videos` — upload and enqueue a video
-- `GET /api/v1/jobs/{job_id}` — inference job status
-- `GET /api/v1/jobs/{job_id}/detections` — paginated detections
-- `WS /ws/jobs/{job_id}` — job progress updates
+The DAMO checkpoint is loaded natively. This backend does not require an ONNX/TensorRT export. The generated UVH-26 config and the .pth compatibility patch reproduce the validated notebook setup.
 
-## Explicit limitations
+## Endpoints
 
-The hybrid detector handles vehicle, person and traffic-light object detection only. It does **not** yet implement camera registration/geo-tagging, crowd analytics, cross-camera Re-ID, ANPR/OCR, traffic-flow/congestion analytics, event intelligence, intelligent search, evidence clip retrieval, PostgreSQL/PostGIS, or the complete police dashboard workflow.
-
-ByteTrack IDs are local to one processing job. They are not global identities and must not be presented as cross-camera matches. Detection records alone are not an evidence-retrieval system.
-
-SQLite and FastAPI BackgroundTasks are prototype choices only. The aligned roadmap specifies migration to PostgreSQL/PostGIS and a worker/queue architecture for multi-camera operation.
-
-## Requirements
-
-- Python 3.10–3.12 recommended
-- For GPU inference, install the PyTorch build matching the runtime CUDA version before installing the remaining requirements.
-- YOLO26x weights may download on first inference. Keep weights and the UVH-26 engine outside Git.
-- The UVH-26 DAMO .pth checkpoint is not directly loadable by Ultralytics. Export it to an Ultralytics-compatible end-to-end ONNX/TensorRT engine and configure VISIONNEX_VEHICLE_MODEL. See [hybrid detection architecture](../docs/hybrid_detection_architecture.md).
+- GET /health — service health
+- GET /api/v1/models — configured detector/tracker settings
+- POST /api/v1/videos — upload and process a video
+- GET /api/v1/jobs/{job_id} — inference job status
+- GET /api/v1/jobs/{job_id}/detections — paginated detections
+- WS /ws/jobs/{job_id} — job progress updates
 
 ## Setup (from repository root)
 
-```bash
-python -m venv .venv
-# Windows:
-.venv\\Scripts\\activate
-# macOS/Linux:
-source .venv/bin/activate
+Use Python 3.10–3.12. Install a PyTorch/torchvision build that matches your CUDA runtime before the other dependencies.
 
-pip install -r backend/requirements.txt
-# Copy backend/.env.example to backend/.env.
-# Set VISIONNEX_VEHICLE_MODEL to the exported UVH-26 DAMO engine first.
-uvicorn app.main:app --app-dir backend --reload --host 0.0.0.0 --port 8000
-```
+    python scripts/prepare_damo_yolo.py --repo-dir third_party/DAMO-YOLO
+    pip install -r backend/requirements.txt
+    pip install -r third_party/DAMO-YOLO/requirements.txt
 
-Open http://localhost:8000/docs.
+Place the official UVH-26 checkpoint at backend/models/UVH-26-MV-DAMO-YOLO-L.pth. Copy backend/.env.example to backend/.env. Set VISIONNEX_VEHICLE_WEIGHTS, VISIONNEX_DAMO_REPO and VISIONNEX_DAMO_CONFIG if your paths differ. YOLO26x weights may download on first inference; keep all weights outside Git.
 
-## First inference test
+Start the API:
 
-Upload an authorized video through Swagger UI using `POST /api/v1/videos`. Poll the returned job using `GET /api/v1/jobs/{job_id}`, then retrieve detections using `GET /api/v1/jobs/{job_id}/detections`.
+    uvicorn app.main:app --app-dir backend --reload --host 0.0.0.0 --port 8000
 
-```bash
-curl -X POST http://localhost:8000/api/v1/videos -F "file=@sample.mp4"
-```
+Open http://localhost:8000/docs. Upload an authorized video through POST /api/v1/videos, poll the returned job ID, and retrieve detections through the paginated endpoint.
+
+## Explicit limitations
+
+The detector does not implement camera registration/geo-tagging, crowd analytics, cross-camera Re-ID, ANPR/OCR, traffic-flow/congestion analytics, event intelligence, traffic-signal state classification, intelligent search, evidence clip retrieval, PostgreSQL/PostGIS, authentication or an evidence chain-of-custody. ByteTrack IDs are local to one video job and are not global physical identities. Detection-record counts are not unique vehicle counts.
+
+SQLite and FastAPI BackgroundTasks are prototype choices only. See backend/SYNOPSIS_ALIGNMENT.md for the full staged roadmap and acceptance criteria.
 
 ## Safety and data governance
 
