@@ -10,6 +10,12 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+import sys
+
+# Ensure the repository root is importable when Uvicorn is launched with --app-dir backend.
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile
 
