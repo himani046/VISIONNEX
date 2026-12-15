@@ -382,7 +382,9 @@ def job_status(job_id: str) -> dict[str, Any]:
         if row is None:
             raise HTTPException(404, "Job not found.")
         job = dict(row)
-    return {k: v for k, v in job.items() if k not in {"video_path", "source_path"}}
+    response = {k: v for k, v in job.items() if k not in {"video_path", "source_path"}}
+    response["annotated_video_ready"] = (ROOT / "rendered" / f"{job_id}_annotated.mp4").is_file()
+    return response
 
 
 @app.post("/api/v1/jobs/{job_id}/cancel")
@@ -563,7 +565,12 @@ def list_jobs(limit: int = 50) -> dict[str, Any]:
                FROM jobs ORDER BY created_at DESC LIMIT ?""",
             (limit,),
         ).fetchall()
-    return {"total": len(rows), "items": [dict(row) for row in rows]}
+    items = []
+    for row in rows:
+        item = dict(row)
+        item["annotated_video_ready"] = (ROOT / "rendered" / f"{item['id']}_annotated.mp4").is_file()
+        items.append(item)
+    return {"total": len(items), "items": items}
 
 
 @app.websocket("/ws/jobs/{job_id}")
