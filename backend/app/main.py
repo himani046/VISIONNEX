@@ -26,13 +26,19 @@ log = logging.getLogger("visionnex")
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="VISIONNEX_", env_file=Path(__file__).resolve().parents[1] / ".env", extra="ignore")
-    vehicle_model: str = ""
+    vehicle_weights: str = "./models/UVH-26-MV-DAMO-YOLO-L.pth"
+    damo_repo: str = "./third_party/DAMO-YOLO"
+    damo_config: str = "./third_party/DAMO-YOLO/configs/uvh26_damoyolo_L.py"
     people_model: str = "yolo26x.pt"
     vehicle_confidence: float = 0.25
     people_confidence: float = 0.30
     signal_confidence: float = 0.25
-    iou: float = 0.50
-    frame_stride: int = 2
+    vehicle_nms_iou: float = 0.85
+    tracker_activation: float = 0.25
+    lost_track_buffer: int = 45
+    people_imgsz: int = 960
+    device: str | None = None
+    frame_stride: int = 1
     max_upload_mb: int = 500
     storage_dir: str = "./data"
     cors_origins: str = "http://localhost:5173"
@@ -130,15 +136,21 @@ def get_hybrid_detector() -> HybridDetector:
     global _hybrid_detector
     with _model_lock:
         if _hybrid_detector is None:
-            log.info("Loading UVH-26 vehicle engine: %s", settings.vehicle_model)
+            log.info("Loading native UVH-26 DAMO checkpoint: %s", settings.vehicle_weights)
             log.info("Loading people/signal model: %s", settings.people_model)
             _hybrid_detector = HybridDetector(
-                vehicle_model_path=settings.vehicle_model,
+                vehicle_weights=settings.vehicle_weights,
+                damo_repo=settings.damo_repo,
+                damo_config=settings.damo_config,
                 people_model_path=settings.people_model,
                 vehicle_conf=settings.vehicle_confidence,
                 people_conf=settings.people_confidence,
                 signal_conf=settings.signal_confidence,
-                iou=settings.iou,
+                vehicle_nms_iou=settings.vehicle_nms_iou,
+                tracker_activation=settings.tracker_activation,
+                lost_track_buffer=settings.lost_track_buffer,
+                people_imgsz=settings.people_imgsz,
+                device=settings.device,
             )
         return _hybrid_detector
 
@@ -171,6 +183,8 @@ def _run_inference(job_id: str, video_path: str) -> None:
 
     try:
         detector = get_hybrid_detector()
+        # Track IDs are scoped to this video job, never shared between jobs.
+        detector.reset_trackers()
         while True:
             ok, frame = cap.read()
             if not ok:
@@ -249,14 +263,19 @@ def health() -> dict[str, str]:
 def models() -> dict[str, Any]:
     return {
         "detectors": {
-            "vehicles": "UVH-26 DAMO-YOLO-L",
+            "vehicles": "Native UVH-26 DAMO-YOLO-L (.pth)",
             "people_and_signals": settings.people_model,
         },
-        "tracker": "Independent ByteTrack streams (vehicles and people)",
+        "vehicle_postprocessing": "Confidence filter + class-agnostic torchvision NMS",
+        "vehicle_nms_iou": settings.vehicle_nms_iou,
+        "tracker": "Independent supervision ByteTrack streams (vehicles and people)",
+        "tracker_activation": settings.tracker_activation,
+        "lost_track_buffer": settings.lost_track_buffer,
         "vehicle_confidence": settings.vehicle_confidence,
         "people_confidence": settings.people_confidence,
         "signal_confidence": settings.signal_confidence,
-        "iou": settings.iou,
+        "people_imgsz": settings.people_imgsz,
+        "device": settings.device or "auto",
         "frame_stride": settings.frame_stride,
         "loaded": _hybrid_detector is not None,
     }
