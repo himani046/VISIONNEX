@@ -23,14 +23,16 @@ export const api = {
   events: () => request('/api/v1/events'),
   evaluateEvents: (jobId) => request(`/api/v1/events/evaluate/${encodeURIComponent(jobId)}`, { method: 'POST' }),
   updateEvent: (id, status) => request(`/api/v1/events/${encodeURIComponent(id)}/status?status=${encodeURIComponent(status)}`, { method: 'PATCH' }),
-  upload: (file) => {
+  upload: (file, cameraId = '') => {
     const data = new FormData();
     data.append('file', file);
+    if (cameraId) data.append('camera_id', cameraId);
     return request('/api/v1/videos', { method: 'POST', body: data });
   },
-  uploadKaggleBatch: (files) => {
+  uploadKaggleBatch: (files, cameraId = '') => {
     const data = new FormData();
     Array.from(files).forEach((file) => data.append('files', file));
+    if (cameraId) data.append('camera_id', cameraId);
     return request('/api/v1/kaggle/batches', { method: 'POST', body: data });
   },
   kaggleBatch: (id) => request(`/api/v1/kaggle/batches/${encodeURIComponent(id)}`),
