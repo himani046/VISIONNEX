@@ -32,7 +32,7 @@ const selectCamera=id=>{C(id);notify(cams.find(x=>x.id===id)?.name+' selected')}
 return <main className="vx">
 <header className="top-dock">
   <a className="dock-brand" href="#command-section" onClick={e=>{e.preventDefault();M('command');document.getElementById('command-section')?.scrollIntoView({behavior:'smooth'})}}>
-    <span className="dock-mark"><Crosshair size={20}/></span><span><b>VISIONNEX</b><small>INDORE / CITY INTELLIGENCE</small></span>
+    <span className="dock-mark"><Crosshair size={20}/></span><span><b>VISIONNEX</b></span>
   </a>
   <nav className="dock-nav" aria-label="Primary navigation">
     {modes.map(([id,I,label])=><motion.button key={id} className={mode===id?'dock-item active':'dock-item'} onClick={()=>{M(id);document.getElementById(id+'-section')?.scrollIntoView({behavior:'smooth',block:'start'})}} whileHover={{y:-4,scale:1.07}} whileTap={{scale:.96}} transition={{type:'spring',stiffness:420,damping:24}}>
