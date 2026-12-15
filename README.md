@@ -76,3 +76,18 @@ Open http://localhost:8000/docs. Upload authorized video using POST /api/v1/vide
 **Not implemented yet:** RTSP camera ingestion, camera registration/geo-tagging, crowd density analytics, cross-camera Re-ID, ANPR/OCR, traffic-event rules, traffic-signal state recognition, vector search, evidence clip retrieval, authentication, audit trail and evidence chain-of-custody. Track IDs are local to one video job and must not be interpreted as cross-camera identities.
 
 All outputs are research/demo results. Use only footage and datasets you are authorized to process; this prototype is not a certified surveillance or evidentiary system.
+
+
+## Optional Kaggle GPU batch processing
+
+VISIONNEX now includes an isolated Kaggle batch worker under `kaggle_worker/`. The existing `POST /api/v1/videos` endpoint remains the local-inference path. The frontend's **Use Kaggle GPU** checkbox switches to `POST /api/v1/kaggle/batches`, accepts multiple videos, and displays batch/chunk completion progress. Results are imported into the same SQLite `jobs` and `detections` tables, so the existing observations screen can inspect a completed video job.
+
+Before enabling it:
+
+1. Install and authenticate Kaggle CLI on the machine running FastAPI (not in the browser): `pip install kaggle`, then configure the CLI using Kaggle's official account settings. Keep credentials outside Git.
+2. Copy `backend/.env.example` to `backend/.env` and set `VISIONNEX_KAGGLE_USERNAME`, `VISIONNEX_KAGGLE_KERNEL_SLUG` (for example `username/visionnex-batch-worker`) and `VISIONNEX_KAGGLE_DATASET_SLUG` (for example `username/visionnex-batch-input`). The dataset and kernel slugs must belong to that username.
+3. Ensure the two model files are present at the configured paths. The controller stages copies into the private Kaggle input dataset for each chunk; these large files are uploaded with each dataset version.
+4. Confirm GPU notebook access and quota in Kaggle. Default chunk size is 10 videos; adjust `VISIONNEX_KAGGLE_BATCH_SIZE` to suit video lengths and available session time.
+5. Restart the API and test with one short authorized video before submitting a large batch.
+
+The API processes chunks sequentially. Batch-level progress is updated between chunks; Kaggle's script writes per-video progress records, which are imported when a chunk finishes. The browser cannot receive live frame-level progress from inside a running Kaggle kernel in this version. Kaggle free GPU availability, quota and session duration are controlled by Kaggle and cannot be guaranteed. This is a batch GPU workflow, not continuous RTSP processing. See `kaggle_worker/README.md` for details.
