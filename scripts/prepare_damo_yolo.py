@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare the external DAMO-YOLO checkout and UVH-26 config for VISIONNEX.
+"""Prepare the vendored DAMO-YOLO source and UVH-26 config for VISIONNEX.
 
 This reproduces the setup performed in the validated Colab notebook. It does
 not download model weights; place the official UVH-26 .pth checkpoint locally.

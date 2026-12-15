@@ -26,7 +26,7 @@ log = logging.getLogger("visionnex")
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="VISIONNEX_", env_file=Path(__file__).resolve().parents[1] / ".env", extra="ignore")
-    vehicle_weights: str = "./models/UVH-26-MV-DAMO-YOLO-L.pth"
+    vehicle_weights: str = "./backend/models/UVH-26-MV-DAMO-YOLO-L.pth"
     damo_repo: str = "./third_party/DAMO-YOLO"
     damo_config: str = "./third_party/DAMO-YOLO/configs/uvh26_damoyolo_L.py"
     people_model: str = "yolo26x.pt"

@@ -73,11 +73,11 @@ These are results from the recorded test clip, not general accuracy metrics. Tra
 
 ### 6. Required local artifacts and setup
 
-Model files and the DAMO checkout are not committed to Git:
+The DAMO-YOLO source, Apache-2.0 license, NOTICE and UVH-26 configuration are committed under `third_party/DAMO-YOLO/`. Large model checkpoints are not committed:
 - UVH-26 .pth checkpoint: backend/models/UVH-26-MV-DAMO-YOLO-L.pth
 - YOLO26x weights: yolo26x.pt or a local path.
-- DAMO repository: third_party/DAMO-YOLO
-- Generated UVH-26 config: third_party/DAMO-YOLO/configs/uvh26_damoyolo_L.py
+- Vendored DAMO repository: third_party/DAMO-YOLO
+- Tracked UVH-26 config: third_party/DAMO-YOLO/configs/uvh26_damoyolo_L.py
 
 Prepare DAMO source and its UVH-26 config:
 

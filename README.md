@@ -24,7 +24,7 @@ No ONNX/TensorRT conversion is required by this implementation. See docs/hybrid_
 
 ### Model weights — download before local inference
 
-The model checkpoints are intentionally **not stored in this Git repository**. Download the exact weights used by the hybrid pipeline from their official model repositories:
+The model checkpoints are intentionally **not stored in this Git repository**. The DAMO-YOLO inference source and VISIONNEX UVH-26 configuration are included under `third_party/DAMO-YOLO/` (upstream Apache-2.0 license and NOTICE retained). Download the exact weights used by the hybrid pipeline from their official model repositories:
 
 | Model | Purpose | Download | Destination |
 |---|---|---|---|
@@ -43,9 +43,11 @@ On Windows PowerShell:
 
 Keep both downloaded weight files out of Git. The repository's `.gitignore` excludes model artifacts; do not force-add them. If YOLO26x is not placed in the project root, Ultralytics may download it automatically on first model initialization when network access is available.
 
-### Prepare DAMO-YOLO
+### DAMO-YOLO source and UVH-26 configuration
 
-From the repository root:
+The upstream DAMO-YOLO source is vendored directly in `third_party/DAMO-YOLO/`; it is not a submodule and does not need a separate clone. The UVH-26 14-class configuration is tracked at `third_party/DAMO-YOLO/configs/uvh26_damoyolo_L.py`.
+
+From the repository root, run the preparation script to apply the native `.pth` compatibility patch and refresh the UVH-26 class file:
 
     python scripts/prepare_damo_yolo.py --repo-dir third_party/DAMO-YOLO
 
