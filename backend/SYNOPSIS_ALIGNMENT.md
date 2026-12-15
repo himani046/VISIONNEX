@@ -18,7 +18,7 @@ VISIONNEX is a unified AI framework for cross-camera tracking, event intelligenc
 | Capability | Status | Evidence / remaining work |
 |---|---|---|
 | Video ingestion | Prototype implemented | Authorized recorded-video upload, validation, job status and progress |
-| Vehicle detection | Experiment validated; backend integration committed | Native UVH-26 DAMO-YOLO-L .pth checkpoint and 14-class configuration |
+| Vehicle detection | Colab experiment validated; backend integration committed, API runtime validation pending | Native UVH-26 DAMO-YOLO-L .pth checkpoint and 14-class configuration |
 | Person detection | Experiment validated; backend integration committed | YOLO26x COCO Person class, confidence 0.30 |
 | Traffic-light object detection | Experiment validated; backend integration committed | YOLO26x COCO Traffic Light class, confidence 0.25; no signal-state recognition |
 | Vehicle duplicate suppression | Experiment validated | Class-agnostic torchvision NMS, IoU 0.85 |
