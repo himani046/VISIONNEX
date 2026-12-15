@@ -4,3 +4,4 @@ ultralytics>=8.3,<9.0
 opencv-python-headless>=4.10,<5.0
 python-multipart>=0.0.9
 pydantic-settings>=2.6,<3.0
+onnxruntime>=1.18,<2.0
