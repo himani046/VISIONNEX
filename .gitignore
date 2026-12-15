@@ -18,3 +18,12 @@ data/
 # Frontend
 node_modules/
 dist/
+ 
+# Native research model assets and external source checkout
+*.pth
+*.pt
+*.onnx
+*.engine
+third_party/DAMO-YOLO/
+backend/models/
+backend/data/
