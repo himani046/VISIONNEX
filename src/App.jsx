@@ -29,12 +29,13 @@ export default function App() {
 
   const loadDashboard = useCallback(async () => {
     try {
-      const [cameraData, summaryData, eventData, healthData] = await Promise.all([
-        api.cameras(), api.summary(), api.events(), api.health(),
+      const [cameraData, summaryData, eventData, healthData, jobData] = await Promise.all([
+        api.cameras(), api.summary(), api.events(), api.health(), api.jobs(),
       ]);
       setCameras(cameraData.items || []);
       setSummary(summaryData);
       setEvents(eventData.items || []);
+      setJobs(jobData.items || []);
       setHealth(healthData.status === 'ok' ? 'online' : 'offline');
     } catch (err) {
       setHealth('offline');
@@ -85,6 +86,7 @@ export default function App() {
     try {
       const result = await api.upload(file);
       setActiveJob(result.job_id);
+      setJobs((current) => [{ id: result.job_id, filename: file.name, status: result.status }, ...current.filter((item) => item.id !== result.job_id)]);
       setJob({ id: result.job_id, filename: file.name, status: result.status, processed_frames: 0, total_frames: 0, detection_count: 0 });
       setDetections([]);
       setNotice('Video accepted. The backend inference service is processing it.');
