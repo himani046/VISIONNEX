@@ -72,6 +72,11 @@ class HybridDetector:
         self.vehicle_weights = Path(vehicle_weights).expanduser().resolve()
         self.damo_repo = Path(damo_repo).expanduser().resolve()
         self.damo_config = Path(damo_config).expanduser().resolve()
+        people_path = Path(people_model_path).expanduser()
+        people_model_ref = (
+            str(people_path.resolve()) if people_path.exists()
+            else people_model_path
+        )
         for label, path in (
             ("UVH-26 checkpoint", self.vehicle_weights),
             ("DAMO-YOLO repository", self.damo_repo),
@@ -109,13 +114,20 @@ class HybridDetector:
                 f"UVH-26 class order. Received: {self.vehicle_class_names}"
             )
 
-        self.people = YOLO(people_model_path)
+        self.people = YOLO(people_model_ref)
         self.vehicle_conf = float(vehicle_conf)
         self.people_conf = float(people_conf)
         self.signal_conf = float(signal_conf)
         self.vehicle_nms_iou = float(vehicle_nms_iou)
         self.people_imgsz = int(people_imgsz)
-        self.device = device or (0 if torch.cuda.is_available() else "cpu")
+        if device is None:
+            self.device = 0 if torch.cuda.is_available() else "cpu"
+        elif str(device).lower() in {"cuda", "cuda:0", "0"}:
+            self.device = 0
+        elif str(device).lower().startswith("cuda:"):
+            self.device = int(str(device).split(":", 1)[1])
+        else:
+            self.device = device
         self.tracker_activation = float(tracker_activation)
         self.lost_track_buffer = int(lost_track_buffer)
         self.frame_rate = int(frame_rate)
