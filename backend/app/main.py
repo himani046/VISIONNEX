@@ -11,6 +11,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from contextlib import contextmanager
 from typing import Any
 
 import cv2
@@ -60,10 +61,18 @@ _model: YOLO | None = None
 _model_lock = threading.Lock()
 
 
-def db() -> sqlite3.Connection:
+@contextmanager
+def db():
     con = sqlite3.connect(DB_PATH, timeout=30)
     con.row_factory = sqlite3.Row
-    return con
+    try:
+        yield con
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    finally:
+        con.close()
 
 
 def init_db() -> None:
@@ -138,13 +147,13 @@ def run_inference(job_id: str, video_path: str) -> None:
     fps = fps if fps > 0 else 25.0
     update_job(job_id, status="processing", total_frames=total)
     persist_job(_jobs[job_id])
-    model = get_model()
     frame_index = 0
     processed = 0
     total_detections = 0
     batch: list[tuple[Any, ...]] = []
 
     try:
+        model = get_model()
         while True:
             ok, frame = cap.read()
             if not ok:
