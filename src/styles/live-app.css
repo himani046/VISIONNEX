@@ -161,3 +161,12 @@ body:has(.live-app){position:static!important}
 }
 .live-app .top-dock{position:sticky;top:0}
 .live-app .live-shell{height:auto!important;min-height:0!important;overflow:visible!important}
+
+
+/* Kaggle GPU batch controls */
+.kaggle-toggle { display:flex; align-items:center; gap:12px; padding:14px 16px; border:1px solid var(--line, #d9dde2); border-radius:10px; background:#fff; cursor:pointer; min-width:190px; }
+.kaggle-toggle input { width:18px; height:18px; accent-color:#e87524; }
+.kaggle-toggle span { display:flex; flex-direction:column; gap:3px; }
+.kaggle-toggle b { font-size:12px; letter-spacing:.04em; }
+.kaggle-toggle small { color:#69727d; font-size:11px; }
+.batch-card { margin-top:16px; }
