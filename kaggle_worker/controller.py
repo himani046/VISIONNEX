@@ -240,7 +240,18 @@ class KaggleBatchController:
                 progress({"batch_id": batch_id, "chunk_index": chunk_index, "kaggle_status": output})
             if any(word in lowered for word in ("complete", "completed", "success")):
                 break
-            if any(word in lowered for word in ("error", "failed", "cancel")):
+            if "cancel" in lowered:
+                # A user may cancel a Kaggle session after the worker has already
+                # written its results. Do not discard potentially complete output:
+                # download it and let the backend validate required files and the
+                # exact batch_id before importing anything.
+                print(
+                    f"[kaggle] Kernel reports cancellation for batch={batch_id}; "
+                    "checking whether complete, matching output is available.",
+                    flush=True,
+                )
+                break
+            if any(word in lowered for word in ("error", "failed")):
                 raise KaggleWorkerError(f"Kaggle kernel did not complete: {output}")
             time.sleep(30)
         else:
