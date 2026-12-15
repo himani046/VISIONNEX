@@ -30,6 +30,7 @@ export const api = {
   },
   jobs: (limit = 50) => request(`/api/v1/jobs?limit=${limit}`),
   job: (id) => request(`/api/v1/jobs/${encodeURIComponent(id)}`),
+  cancelJob: (id) => request(`/api/v1/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
   detections: (id, limit = 500) => request(`/api/v1/jobs/${encodeURIComponent(id)}/detections?limit=${limit}`),
   search: (params) => request(`/api/v1/search?${new URLSearchParams(params)}`),
 };
