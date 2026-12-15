@@ -21,6 +21,9 @@ export default function App() {
   const [objectType, setObjectType] = useState('all');
   const [selectedCamera, setSelectedCamera] = useState('');
   const [uploadCameraId, setUploadCameraId] = useState('');
+  const [createUploadCamera, setCreateUploadCamera] = useState(false);
+  const [uploadCameraForm, setUploadCameraForm] = useState({ name: '', location: '', latitude: '', longitude: '' });
+  const [creatingUploadCamera, setCreatingUploadCamera] = useState(false);
   const [footageSidebarOpen, setFootageSidebarOpen] = useState(true);
   const [openCameraFolders, setOpenCameraFolders] = useState({});
   const [uploading, setUploading] = useState(false);
@@ -142,6 +145,28 @@ export default function App() {
     } finally { setUploading(false); }
   };
 
+  const handleCreateUploadCamera = async () => {
+    setCreatingUploadCamera(true); setError('');
+    try {
+      const created = await api.registerCamera({
+        ...uploadCameraForm,
+        latitude: Number(uploadCameraForm.latitude),
+        longitude: Number(uploadCameraForm.longitude),
+      });
+      setCameras((current) => [created, ...current.filter((camera) => camera.id !== created.id)]);
+      setUploadCameraId(created.id);
+      setSelectedCamera(created.id);
+      setUploadCameraForm({ name: '', location: '', latitude: '', longitude: '' });
+      setCreateUploadCamera(false);
+      setNotice('Camera created and selected for this upload.');
+      await loadDashboard();
+    } catch (err) {
+      setError(err.message || 'Could not create camera.');
+    } finally {
+      setCreatingUploadCamera(false);
+    }
+  };
+
   const handleRegisterCamera = async (event) => {
     event.preventDefault();
     setRegistering(true); setError('');
@@ -200,7 +225,8 @@ export default function App() {
         <div className="panel-heading"><div><small className="eyebrow">01 / INGESTION</small><h2>Process videos</h2><p>Run one video locally or submit a multi-video batch to Kaggle GPU.</p></div><span className="panel-tag"><Wifi size={13}/> PERSISTENT API</span></div>
         <form className="upload-form" onSubmit={handleUpload}>
           <label className="file-drop"><FileVideo size={25}/><strong>{useKaggle ? (batchFiles.length ? batchFiles.length + ' videos selected' : 'Choose a batch of traffic videos') : (file?.name || 'Choose a traffic video')}</strong><small>MP4, AVI, MOV, MKV or M4V · maximum 500 MB per video</small><input type="file" multiple={useKaggle} accept=".mp4,.avi,.mov,.mkv,.m4v,video/*" onChange={(e) => { if (useKaggle) setBatchFiles(Array.from(e.target.files || [])); else setFile(e.target.files?.[0] || null); }}/></label>
-          <label className="camera-target"><span>STORE FOOTAGE IN CAMERA FOLDER</span><select required value={uploadCameraId} onChange={(e) => setUploadCameraId(e.target.value)}><option value="">Select camera</option>{cameras.map((camera) => <option key={camera.id} value={camera.id}>{camera.name} · {camera.id}</option>)}</select></label>
+          <div className="camera-target"><span>STORE FOOTAGE IN CAMERA FOLDER</span><select required value={uploadCameraId} onChange={(e) => setUploadCameraId(e.target.value)}><option value="">Select existing camera</option>{cameras.map((camera) => <option key={camera.id} value={camera.id}>{camera.name} · {camera.id}</option>)}</select><button type="button" className="create-camera-toggle" onClick={() => setCreateUploadCamera((value) => !value)}>{createUploadCamera ? '− Cancel new camera' : '+ Create new camera'}</button></div>
+          {createUploadCamera && <div className="upload-camera-create"><b>New camera details</b><div className="upload-camera-grid"><input required minLength="2" placeholder="Camera name" value={uploadCameraForm.name} onChange={(e) => setUploadCameraForm({...uploadCameraForm, name:e.target.value})}/><input required minLength="2" placeholder="Location / site" value={uploadCameraForm.location} onChange={(e) => setUploadCameraForm({...uploadCameraForm, location:e.target.value})}/><input required type="number" step="any" min="-90" max="90" placeholder="Latitude" value={uploadCameraForm.latitude} onChange={(e) => setUploadCameraForm({...uploadCameraForm, latitude:e.target.value})}/><input required type="number" step="any" min="-180" max="180" placeholder="Longitude" value={uploadCameraForm.longitude} onChange={(e) => setUploadCameraForm({...uploadCameraForm, longitude:e.target.value})}/></div><button type="button" className="secondary-action" disabled={creatingUploadCamera || !uploadCameraForm.name.trim() || !uploadCameraForm.location.trim() || uploadCameraForm.latitude === '' || uploadCameraForm.longitude === ''} onClick={handleCreateUploadCamera}>{creatingUploadCamera ? 'CREATING…' : 'CREATE & SELECT CAMERA'}</button></div>}
           <label className="kaggle-toggle"><input type="checkbox" checked={useKaggle} onChange={(e) => { setUseKaggle(e.target.checked); setFile(null); setBatchFiles([]); }}/><span><b>Use Kaggle GPU</b><small>Multi-video batch · sequential GPU chunks</small></span></label>
           <button className="primary-action" type="submit" disabled={(useKaggle ? !batchFiles.length : !file) || !uploadCameraId || uploading || health !== 'online' || !cameras.length}>{uploading ? <Loader2 className="spin" size={16}/> : <Upload size={16}/>} {uploading ? 'UPLOADING…' : 'UPLOAD & PROCESS'}</button>
         </form>
