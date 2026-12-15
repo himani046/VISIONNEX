@@ -145,12 +145,31 @@ def cancellation_requested(job_id: str) -> bool:
 
 
 def mark_cancelled(job_id: str) -> None:
-    update_job(job_id, status="cancelled", completed_at=datetime.now(timezone.utc).isoformat())
     with _jobs_lock:
         job = _jobs.get(job_id)
-        snapshot = dict(job) if job else None
-    if snapshot:
-        persist_job(snapshot)
+        if not job:
+            return
+        job.update(status="cancelled", completed_at=datetime.now(timezone.utc).isoformat())
+        snapshot = dict(job)
+    persist_job(snapshot)
+
+
+def mark_completed(job_id: str, processed_frames: int, detection_count: int) -> None:
+    # Finalize under the same lock used by the cancel endpoint so a late
+    # cancellation cannot be acknowledged after the job has completed.
+    with _jobs_lock:
+        job = _jobs[job_id]
+        if job_id in _cancel_requested:
+            job.update(status="cancelled", completed_at=datetime.now(timezone.utc).isoformat())
+        else:
+            job.update(
+                status="completed",
+                processed_frames=processed_frames,
+                detection_count=detection_count,
+                completed_at=datetime.now(timezone.utc).isoformat(),
+            )
+        snapshot = dict(job)
+    persist_job(snapshot)
 
 
 def get_hybrid_detector() -> HybridDetector:
@@ -257,17 +276,7 @@ def _run_inference(job_id: str, video_path: str) -> None:
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, batch)
 
-        if cancellation_requested(job_id):
-            mark_cancelled(job_id)
-        else:
-            update_job(
-                job_id,
-                status="completed",
-                processed_frames=frame_index,
-                detection_count=total_detections,
-                completed_at=datetime.now(timezone.utc).isoformat(),
-            )
-            persist_job(_jobs[job_id])
+        mark_completed(job_id, frame_index, total_detections)
     except Exception as exc:
         log.exception("Inference failed for job %s", job_id)
         update_job(job_id, status="failed", error=str(exc), completed_at=datetime.now(timezone.utc).isoformat())
