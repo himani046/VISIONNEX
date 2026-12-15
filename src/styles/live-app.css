@@ -212,3 +212,14 @@ body:has(.live-app){position:static!important}
 .camera-target select{width:100%;padding:7px;border:1px solid #dce2dc;border-radius:5px;background:#fff;color:#39443c;font:10px 'Urbanist',sans-serif}
 @media(max-width:1100px){.workspace-layout{grid-template-columns:minmax(0,1fr) 280px}}
 @media(max-width:760px){.workspace-layout{grid-template-columns:1fr}.footage-sidebar{position:relative;top:auto;max-height:480px;min-height:0}.footage-sidebar.is-collapsed{width:100%;min-height:0}.footage-sidebar.is-collapsed .footage-sidebar-head{justify-content:flex-end}.footage-folder-list{max-height:390px}.camera-target{min-height:74px}}
+
+
+/* Create-camera controls embedded in the upload workflow */
+.camera-target{align-items:stretch}
+.create-camera-toggle{align-self:flex-start;padding:3px 0;border:0;background:transparent;color:#a96320;font:700 9px 'IBM Plex Mono',monospace;cursor:pointer}
+.create-camera-toggle:hover{text-decoration:underline}
+.upload-camera-create{flex:1 0 100%;padding:13px;border:1px solid #e5e9e5;border-radius:8px;background:#fafbf9}
+.upload-camera-create>b{display:block;margin-bottom:9px;color:#303a33;font:700 11px 'Urbanist',sans-serif}
+.upload-camera-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.upload-camera-grid input{min-width:0;width:100%;padding:9px;border:1px solid #dce2dc;border-radius:5px;background:#fff;color:#39443c;font:10px 'Urbanist',sans-serif}
+@media(max-width:520px){.upload-camera-grid{grid-template-columns:1fr}}
