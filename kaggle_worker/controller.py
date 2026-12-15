@@ -23,19 +23,19 @@ class KaggleWorkerError(RuntimeError):
 
 
 class KaggleBatchController:
-    def __init__(self, workdir: str | Path = "./data/kaggle") -> None:
+    def __init__(self, workdir: str | Path | None = None) -> None:
         self.repo_root = Path(__file__).resolve().parents[1]
-        self.workdir = Path(workdir).resolve()
 
-        # FastAPI's Pydantic Settings reads backend/.env, but these controller
-        # values are not part of that Settings model. Load the same file here;
-        # real process environment variables always take precedence.
+        # FastAPI's Pydantic Settings reads backend/.env. Load that same file
+        # here; real process environment variables always take precedence.
         env_file = self.repo_root / "backend" / ".env"
         file_values = dotenv_values(env_file) if env_file.is_file() else {}
 
         def config_value(name: str, default: str = "") -> str:
             return (os.getenv(name) or file_values.get(name) or default).strip()
 
+        configured_workdir = workdir or config_value("VISIONNEX_KAGGLE_WORKDIR", "./data/kaggle")
+        self.workdir = Path(configured_workdir).expanduser().resolve()
         self.username = config_value("VISIONNEX_KAGGLE_USERNAME")
         self.dataset_slug = config_value("VISIONNEX_KAGGLE_DATASET_SLUG")
         self.kernel_slug = config_value("VISIONNEX_KAGGLE_KERNEL_SLUG")
@@ -91,8 +91,8 @@ class KaggleBatchController:
                 "relative_path": relative.as_posix(),
             })
         weights = {
-            "UVH-26-MV-DAMO-YOLO-L.pth": Path(os.getenv("VISIONNEX_VEHICLE_WEIGHTS", "backend/models/UVH-26-MV-DAMO-YOLO-L.pth")),
-            "yolo26x.pt": Path(os.getenv("VISIONNEX_PEOPLE_MODEL", "yolo26x.pt")),
+            "UVH-26-MV-DAMO-YOLO-L.pth": Path(config_value("VISIONNEX_VEHICLE_WEIGHTS", "backend/models/UVH-26-MV-DAMO-YOLO-L.pth")),
+            "yolo26x.pt": Path(config_value("VISIONNEX_PEOPLE_MODEL", "yolo26x.pt")),
         }
         for name, path in weights.items():
             source = path if path.is_absolute() else self.repo_root / path
@@ -126,7 +126,8 @@ class KaggleBatchController:
         metadata["enable_gpu"] = True
         metadata["enable_internet"] = True
         metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
-        self._cli("kernels", "push", "-p", str(kernel_dir), "--accelerator", self.accelerator)
+        push_output = self._cli("kernels", "push", "-p", str(kernel_dir), "--accelerator", self.accelerator)
+        print(f"[kaggle] Pushed worker kernel {self.kernel_slug}: {push_output}", flush=True)
         deadline = time.time() + 60 * 60 * 6
         while time.time() < deadline:
             output = self._cli("kernels", "status", self.kernel_slug)
