@@ -18,7 +18,6 @@ import cv2
 from fastapi import BackgroundTasks, FastAPI, File, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from ultralytics import YOLO
 from app.services.hybrid_detector import HybridDetector
 
 logging.basicConfig(level=logging.INFO)
@@ -26,7 +25,7 @@ log = logging.getLogger("visionnex")
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="VISIONNEX_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="VISIONNEX_", env_file=Path(__file__).resolve().parents[1] / ".env", extra="ignore")
     vehicle_model: str = ""
     people_model: str = "yolo26x.pt"
     vehicle_confidence: float = 0.25
@@ -49,7 +48,7 @@ DB_PATH = ROOT / "visionnex.sqlite3"
 app = FastAPI(
     title="VISIONNEX API",
     version="0.1.0",
-    description="Video ingestion and real YOLO + ByteTrack inference API. Outputs are research/demo results, not authenticated evidence.",
+    description="Video ingestion and hybrid UVH-26 vehicle + YOLO26x people/signal detection with ByteTrack. Outputs are research/demo results, not authenticated evidence.",
 )
 app.add_middleware(
     CORSMiddleware,
@@ -301,7 +300,7 @@ async def upload_video(background: BackgroundTasks, file: UploadFile = File(...)
         _jobs[job_id] = job
     persist_job(job)
     background.add_task(run_inference, job_id, str(destination))
-    return {"job_id": job_id, "status": "queued", "message": "Video accepted for YOLO + ByteTrack processing."}
+    return {"job_id": job_id, "status": "queued", "message": "Video accepted for hybrid UVH-26 + YOLO26x detection and ByteTrack processing."}
 
 
 @app.get("/api/v1/jobs/{job_id}")
