@@ -19,6 +19,7 @@ from fastapi import BackgroundTasks, FastAPI, File, HTTPException, UploadFile, W
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.services.hybrid_detector import HybridDetector
+from app.demo_api import router as demo_router
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("visionnex")
@@ -56,6 +57,8 @@ app = FastAPI(
     version="0.1.0",
     description="Video ingestion and hybrid UVH-26 vehicle + YOLO26x people/signal detection with ByteTrack. Outputs are research/demo results, not authenticated evidence.",
 )
+app.include_router(demo_router)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[x.strip() for x in settings.cors_origins.split(",") if x.strip()],
