@@ -116,9 +116,6 @@ def init_db() -> None:
         columns = {row["name"] for row in con.execute("PRAGMA table_info(detections)")}
         if "object_type" not in columns:
             con.execute("ALTER TABLE detections ADD COLUMN object_type TEXT NOT NULL DEFAULT 'unknown'")
-        job_columns = {row["name"] for row in con.execute("PRAGMA table_info(jobs)")}
-        if "source_path" not in job_columns:
-            con.execute("ALTER TABLE jobs ADD COLUMN source_path TEXT")
         con.execute("CREATE INDEX IF NOT EXISTS idx_detections_job ON detections(job_id, frame)")
         con.execute("""
         CREATE TABLE IF NOT EXISTS jobs (
@@ -134,6 +131,9 @@ def init_db() -> None:
             source_path TEXT
         )
         """)
+        job_columns = {row["name"] for row in con.execute("PRAGMA table_info(jobs)")}
+        if "source_path" not in job_columns:
+            con.execute("ALTER TABLE jobs ADD COLUMN source_path TEXT")
 
 
 @app.on_event("startup")
