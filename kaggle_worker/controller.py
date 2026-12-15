@@ -41,6 +41,8 @@ class KaggleBatchController:
         self.kernel_slug = config_value("VISIONNEX_KAGGLE_KERNEL_SLUG")
         self.chunk_size = max(1, int(config_value("VISIONNEX_KAGGLE_BATCH_SIZE", "10")))
         self.accelerator = config_value("VISIONNEX_KAGGLE_ACCELERATOR", "NvidiaTeslaT4")
+        self.vehicle_weights = Path(config_value("VISIONNEX_VEHICLE_WEIGHTS", "backend/models/UVH-26-MV-DAMO-YOLO-L.pth"))
+        self.people_model = Path(config_value("VISIONNEX_PEOPLE_MODEL", "yolo26x.pt"))
         if not all((self.username, self.dataset_slug, self.kernel_slug)):
             missing = [
                 name for name, value in (
@@ -91,8 +93,8 @@ class KaggleBatchController:
                 "relative_path": relative.as_posix(),
             })
         weights = {
-            "UVH-26-MV-DAMO-YOLO-L.pth": Path(config_value("VISIONNEX_VEHICLE_WEIGHTS", "backend/models/UVH-26-MV-DAMO-YOLO-L.pth")),
-            "yolo26x.pt": Path(config_value("VISIONNEX_PEOPLE_MODEL", "yolo26x.pt")),
+            "UVH-26-MV-DAMO-YOLO-L.pth": self.vehicle_weights,
+            "yolo26x.pt": self.people_model,
         }
         for name, path in weights.items():
             source = path if path.is_absolute() else self.repo_root / path
