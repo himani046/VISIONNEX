@@ -116,6 +116,9 @@ def init_db() -> None:
         columns = {row["name"] for row in con.execute("PRAGMA table_info(detections)")}
         if "object_type" not in columns:
             con.execute("ALTER TABLE detections ADD COLUMN object_type TEXT NOT NULL DEFAULT 'unknown'")
+        job_columns = {row["name"] for row in con.execute("PRAGMA table_info(jobs)")}
+        if "source_path" not in job_columns:
+            con.execute("ALTER TABLE jobs ADD COLUMN source_path TEXT")
         con.execute("CREATE INDEX IF NOT EXISTS idx_detections_job ON detections(job_id, frame)")
         con.execute("""
         CREATE TABLE IF NOT EXISTS jobs (
@@ -127,7 +130,8 @@ def init_db() -> None:
             total_frames INTEGER DEFAULT 0,
             processed_frames INTEGER DEFAULT 0,
             detection_count INTEGER DEFAULT 0,
-            error TEXT
+            error TEXT,
+            source_path TEXT
         )
         """)
 
@@ -203,9 +207,9 @@ def persist_job(job: dict[str, Any]) -> None:
     with db() as con:
         con.execute("""
         INSERT OR REPLACE INTO jobs
-        (id, filename, status, created_at, completed_at, total_frames, processed_frames, detection_count, error)
-        VALUES (:id, :filename, :status, :created_at, :completed_at, :total_frames, :processed_frames, :detection_count, :error)
-        """, job)
+        (id, filename, status, created_at, completed_at, total_frames, processed_frames, detection_count, error, source_path)
+        VALUES (:id, :filename, :status, :created_at, :completed_at, :total_frames, :processed_frames, :detection_count, :error, :source_path)
+        """, {**job, "source_path": job.get("video_path") or job.get("source_path")})
 
 
 def _run_inference(job_id: str, video_path: str) -> None:
@@ -378,7 +382,7 @@ def job_status(job_id: str) -> dict[str, Any]:
         if row is None:
             raise HTTPException(404, "Job not found.")
         job = dict(row)
-    return {k: v for k, v in job.items() if k != "video_path"}
+    return {k: v for k, v in job.items() if k not in {"video_path", "source_path"}}
 
 
 @app.post("/api/v1/jobs/{job_id}/cancel")
@@ -400,7 +404,7 @@ def cancel_job(job_id: str) -> dict[str, Any]:
 def _render_annotated_video(job_id: str) -> Path:
     """Render the original uploaded video with persisted SQLite detections."""
     with db() as con:
-        job = con.execute("SELECT filename, status FROM jobs WHERE id=?", (job_id,)).fetchone()
+        job = con.execute("SELECT filename, status, source_path FROM jobs WHERE id=?", (job_id,)).fetchone()
         if job is None:
             raise HTTPException(404, "Job not found.")
         if job["status"] != "completed":
@@ -411,10 +415,12 @@ def _render_annotated_video(job_id: str) -> Path:
             FROM detections WHERE job_id=? ORDER BY frame, id
         """, (job_id,)).fetchall()
 
-    source_candidates = list(UPLOADS.glob(f"{job_id}.*"))
-    if not source_candidates:
+    source = Path(job["source_path"]).resolve() if job["source_path"] else None
+    if source is None or not source.is_file():
+        source_candidates = list(UPLOADS.glob(f"{job_id}.*"))
+        source = source_candidates[0] if source_candidates else None
+    if source is None or not source.is_file():
         raise HTTPException(404, "Original uploaded video was not found on this API host.")
-    source = source_candidates[0]
     output_dir = ROOT / "rendered"
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / f"{job_id}_annotated.mp4"
