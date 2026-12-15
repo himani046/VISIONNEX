@@ -1,0 +1,33 @@
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '');
+
+async function request(path, options = {}) {
+  const response = await fetch(`${API_BASE}${path}`, options);
+  const contentType = response.headers.get('content-type') || '';
+  const body = contentType.includes('application/json') ? await response.json() : await response.text();
+  if (!response.ok) {
+    const message = typeof body === 'object' ? body.detail || body.message : body;
+    throw new Error(message || `Request failed (${response.status})`);
+  }
+  return body;
+}
+
+export const api = {
+  baseUrl: API_BASE,
+  health: () => request('/health'),
+  cameras: () => request('/api/v1/cameras'),
+  registerCamera: (camera) => request('/api/v1/cameras', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(camera),
+  }),
+  cameraStatus: (id, status) => request(`/api/v1/cameras/${encodeURIComponent(id)}/status?status=${encodeURIComponent(status)}`, { method: 'PATCH' }),
+  summary: () => request('/api/v1/analytics/summary'),
+  events: () => request('/api/v1/events'),
+  updateEvent: (id, status) => request(`/api/v1/events/${encodeURIComponent(id)}/status?status=${encodeURIComponent(status)}`, { method: 'PATCH' }),
+  upload: (file) => {
+    const data = new FormData();
+    data.append('file', file);
+    return request('/api/v1/videos', { method: 'POST', body: data });
+  },
+  job: (id) => request(`/api/v1/jobs/${encodeURIComponent(id)}`),
+  detections: (id, limit = 500) => request(`/api/v1/jobs/${encodeURIComponent(id)}/detections?limit=${limit}`),
+  search: (params) => request(`/api/v1/search?${new URLSearchParams(params)}`),
+};
