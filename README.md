@@ -1,41 +1,55 @@
 # VISIONNEX
 
-A research prototype for multi-camera vehicle tracking, traffic intelligence and video evidence retrieval.
+A research prototype for multi-camera vehicle tracking, traffic intelligence, event intelligence and video evidence retrieval.
 
 ## Repository layout
 
-- `src/` — React + Vite command interface.
-- `backend/` — FastAPI service and the first real video-inference pipeline.
+- src/ — React + Vite command interface.
+- backend/ — FastAPI service and hybrid video-inference pipeline.
+- scripts/ — reproducible setup and data-processing utilities.
+- docs/ — architecture, class mapping and implementation notes.
+
+## Backend — hybrid video inference
+
+The validated Colab architecture is preserved in the backend:
+
+- UVH-26 DAMO-YOLO-L uses the original native UVH-26 .pth checkpoint through DAMO-YOLO's Infer class.
+- YOLO26x detects COCO Person (class 0) and Traffic Light (class 9).
+- Vehicle confidence 0.25; person confidence 0.30; traffic-light confidence 0.25.
+- Vehicle duplicate suppression uses class-agnostic torchvision NMS at IoU 0.85.
+- Independent supervision ByteTrack instances track vehicles and people; traffic lights are not tracked.
+- The default API processes every frame (frame stride 1).
+
+No ONNX/TensorRT conversion is required by this implementation. See docs/hybrid_detection_architecture.md for exact checkpoint/config setup and the recorded Colab experiment.
+
+### Prepare DAMO-YOLO
+
+From the repository root:
+
+    python scripts/prepare_damo_yolo.py --repo-dir third_party/DAMO-YOLO
+
+Install a PyTorch and torchvision build appropriate for your hardware, then install:
+
+    pip install -r backend/requirements.txt
+    pip install -r third_party/DAMO-YOLO/requirements.txt
+
+Place the official UVH-26 checkpoint at backend/models/UVH-26-MV-DAMO-YOLO-L.pth. Copy backend/.env.example to backend/.env and adjust paths if needed. YOLO26x weights may download on first inference.
+
+Start the API:
+
+    uvicorn app.main:app --app-dir backend --reload --host 0.0.0.0 --port 8000
+
+Open http://localhost:8000/docs. Upload authorized video using POST /api/v1/videos, poll GET /api/v1/jobs/{job_id}, and retrieve results from GET /api/v1/jobs/{job_id}/detections.
 
 ## Frontend
 
-```bash
-npm install
-npm run dev
-```
-
-## Backend — real video inference (Milestone 1)
-
-Python 3.10–3.12 is recommended. From the repository root:
-
-```bash
-python -m venv .venv
-# Windows: .venv\\Scripts\\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -r backend/requirements.txt
-uvicorn app.main:app --app-dir backend --reload --host 0.0.0.0 --port 8000
-```
-
-Open http://localhost:8000/docs. Upload an authorized MP4/AVI/MOV/MKV video through `POST /api/v1/videos`. The backend runs a two-stream hybrid detector: UVH-26 DAMO-YOLO-L for Indian vehicle classes and YOLO26x for people/traffic-light objects. Each stream has independent ByteTrack state. Set `VISIONNEX_VEHICLE_MODEL` to the exported UVH-26 ONNX/TensorRT engine before inference; YOLO26x weights may download on first use. The native DAMO `.pth` checkpoint is not directly loadable by Ultralytics. See [hybrid architecture](docs/hybrid_detection_architecture.md).
-
-Configuration: copy `backend/.env.example` to `backend/.env`. Keep downloaded weights, uploaded videos and the SQLite database out of Git.
-
-See [backend/README.md](backend/README.md) for setup, API details and limitations.
+    npm install
+    npm run dev
 
 ## Implementation status
 
-**Implemented:** video-file upload, OpenCV decoding, hybrid UVH-26 vehicle + YOLO26x person/traffic-light inference, independent ByteTrack streams, typed SQLite detection persistence, job status/progress, REST endpoints and WebSocket progress updates.
+**Implemented prototype:** video-file upload, OpenCV decoding, native UVH-26 DAMO vehicle inference, YOLO26x person/traffic-light inference, vehicle NMS, independent ByteTrack streams, typed SQLite detection persistence, job status/progress, REST endpoints and WebSocket progress updates. Offline analysis also includes track-level class stabilization, one manually verified vehicle-track correction (vehicle Track 113), and operational vehicle-category mapping.
 
-**Not implemented yet:** RTSP camera ingestion, cross-camera Re-ID, ANPR/OCR, traffic-event rules, PostgreSQL/PostGIS, vector search, authentication, audit trail and evidence chain-of-custody. Track IDs are local to one video job and must not be interpreted as cross-camera identities.
+**Not implemented yet:** RTSP camera ingestion, camera registration/geo-tagging, crowd density analytics, cross-camera Re-ID, ANPR/OCR, traffic-event rules, traffic-signal state recognition, vector search, evidence clip retrieval, authentication, audit trail and evidence chain-of-custody. Track IDs are local to one video job and must not be interpreted as cross-camera identities.
 
 All outputs are research/demo results. Use only footage and datasets you are authorized to process; this prototype is not a certified surveillance or evidentiary system.
