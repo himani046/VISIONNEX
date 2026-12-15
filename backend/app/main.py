@@ -516,15 +516,33 @@ def job_detections(job_id: str, limit: int = 500, offset: int = 0) -> dict[str, 
     if limit < 1 or limit > 5000 or offset < 0:
         raise HTTPException(422, "limit must be 1-5000 and offset must be non-negative.")
     with db() as con:
-        exists = con.execute("SELECT 1 FROM jobs WHERE id=?", (job_id,)).fetchone()
-        if not exists:
+        job = con.execute("SELECT filename, status FROM jobs WHERE id=?", (job_id,)).fetchone()
+        if job is None:
             raise HTTPException(404, "Job not found.")
+        total = con.execute("SELECT COUNT(*) FROM detections WHERE job_id=?", (job_id,)).fetchone()[0]
+        # Track labels require the complete job history, not only this page.
+        all_rows = con.execute("""
+        SELECT track_id, object_type, class_name, confidence
+        FROM detections WHERE job_id=?
+        """, (job_id,)).fetchall()
         rows = con.execute("""
         SELECT frame, timestamp_sec, track_id, class_id, object_type, class_name, confidence, x1, y1, x2, y2
         FROM detections WHERE job_id=? ORDER BY frame, id LIMIT ? OFFSET ?
         """, (job_id, limit, offset)).fetchall()
-        total = con.execute("SELECT COUNT(*) FROM detections WHERE job_id=?", (job_id,)).fetchone()[0]
-    return {"job_id": job_id, "total": total, "limit": limit, "offset": offset, "items": [dict(r) for r in rows]}
+    labels = build_track_labels(all_rows, str(job["filename"]))
+    items = []
+    for row in rows:
+        item = dict(row)
+        item["original_class"] = item["class_name"]
+        track_id = item["track_id"]
+        key = (str(item["object_type"]), int(track_id)) if track_id is not None else None
+        stable = labels.get(key, {}) if key is not None else {}
+        item["stable_class"] = stable.get("stable_class", item["class_name"])
+        item["vehicle_category"] = stable.get("display_class", item["class_name"])
+        item["class_consistency"] = stable.get("class_consistency", 1.0)
+        item["verification_status"] = stable.get("verification_status", "untracked")
+        items.append(item)
+    return {"job_id": job_id, "total": total, "limit": limit, "offset": offset, "items": items}
 
 
 @app.get("/api/v1/jobs")
