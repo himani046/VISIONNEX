@@ -26,7 +26,7 @@ pip install -r backend/requirements.txt
 uvicorn app.main:app --app-dir backend --reload --host 0.0.0.0 --port 8000
 ```
 
-Open http://localhost:8000/docs. Upload an authorized MP4/AVI/MOV/MKV video through `POST /api/v1/videos`. The backend runs actual Ultralytics YOLO detection with persistent ByteTrack IDs, stores frame-level results in SQLite, and exposes job progress and paginated detections. Default model weights (`yolo11n.pt`) download on first inference.
+Open http://localhost:8000/docs. Upload an authorized MP4/AVI/MOV/MKV video through `POST /api/v1/videos`. The backend runs a two-stream hybrid detector: UVH-26 DAMO-YOLO-L for Indian vehicle classes and YOLO26x for people/traffic-light objects. Each stream has independent ByteTrack state. Set `VISIONNEX_VEHICLE_MODEL` to the exported UVH-26 ONNX/TensorRT engine before inference; YOLO26x weights may download on first use. The native DAMO `.pth` checkpoint is not directly loadable by Ultralytics. See [hybrid architecture](docs/hybrid_detection_architecture.md).
 
 Configuration: copy `backend/.env.example` to `backend/.env`. Keep downloaded weights, uploaded videos and the SQLite database out of Git.
 
@@ -34,7 +34,7 @@ See [backend/README.md](backend/README.md) for setup, API details and limitation
 
 ## Implementation status
 
-**Implemented:** video-file upload, OpenCV decoding, YOLO inference, ByteTrack tracking, SQLite detection persistence, job status/progress, REST endpoints and WebSocket progress updates.
+**Implemented:** video-file upload, OpenCV decoding, hybrid UVH-26 vehicle + YOLO26x person/traffic-light inference, independent ByteTrack streams, typed SQLite detection persistence, job status/progress, REST endpoints and WebSocket progress updates.
 
 **Not implemented yet:** RTSP camera ingestion, cross-camera Re-ID, ANPR/OCR, traffic-event rules, PostgreSQL/PostGIS, vector search, authentication, audit trail and evidence chain-of-custody. Track IDs are local to one video job and must not be interpreted as cross-camera identities.
 
