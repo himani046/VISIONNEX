@@ -319,7 +319,8 @@ class KaggleBatchController:
             output = self._cli("kernels", "status", self.kernel_slug)
             # Kaggle CLI reports enum-like values such as KernelWorkerStatus.RUNNING.
             # Compare the terminal token rather than substrings (INCOMPLETE is not success).
-            status_token = output.strip().splitlines()[-1].rsplit(".", 1)[-1].strip().upper()
+            status_lines = output.strip().splitlines()
+            status_token = status_lines[-1].rsplit(".", 1)[-1].strip().upper() if status_lines else ""
             if progress:
                 progress({"batch_id": batch_id, "chunk_index": chunk_index, "kaggle_status": output})
             if status_token in {"COMPLETE", "COMPLETED", "SUCCESS", "SUCCEEDED"}:
