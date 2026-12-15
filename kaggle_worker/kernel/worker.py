@@ -93,10 +93,17 @@ def main() -> None:
     print("[startup] VISIONNEX Kaggle worker starting.", flush=True)
     dataset, manifest = locate_dataset()
     print(
-        f"[input] Dataset root: {dataset}; videos: {len(manifest['videos'])}; "
-        f"manifest: {dataset / 'manifest.json'}",
+        f"[input] batch_id={manifest.get('batch_id')}; dataset_root={dataset}; "
+        f"videos={len(manifest['videos'])}; manifest={dataset / 'manifest.json'}",
         flush=True,
     )
+    for item in manifest["videos"]:
+        video_path = dataset / item["relative_path"]
+        print(
+            f"[input-video] video_id={item['video_id']} filename={item['filename']!r} "
+            f"relative_path={item['relative_path']!r} size_bytes={video_path.stat().st_size}",
+            flush=True,
+        )
 
     repo = WORK_ROOT / "VISIONNEX"
     run(["git", "clone", "--depth", "1", "https://github.com/himani046/VISIONNEX.git", str(repo)])
@@ -211,6 +218,7 @@ def main() -> None:
             print(json.dumps({"batch_progress": index, "total_videos": total_videos, "video": status}), flush=True)
 
     batch_result = {
+        "batch_id": manifest.get("batch_id"),
         "status": "completed" if failed == 0 else ("partial" if completed else "failed"),
         "total_videos": total_videos,
         "completed_videos": completed,
