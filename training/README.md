@@ -1,3 +1,5 @@
+**Dataset register:** See [DATASET_INVENTORY.md](DATASET_INVENTORY.md) for the source-checked module-wise inventory, acquisition priorities, limitations, license checks and acceptance gates. Do not download or train on a candidate dataset until its actual files and terms pass the checks there.
+
 # VISIONNEX Model Training — Synopsis-Aligned Plan
 
 Training is one part of VISIONNEX, not the whole project. The approved synopsis requires traffic intelligence, crowd intelligence, cross-camera association, event alerts, intelligent video search and evidence retrieval. Each model must be tied to a module and evaluated on a suitable held-out dataset.
