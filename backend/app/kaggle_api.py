@@ -78,7 +78,8 @@ def _set_batch(batch_id: str, **changes: Any) -> dict[str, Any]:
 
 
 def _import_chunk(
-    output_dir: Path, job_map: dict[str, str], expected_video_ids: set[str]
+    output_dir: Path, job_map: dict[str, str], expected_video_ids: set[str],
+    expected_batch_id: str,
 ) -> tuple[int, int]:
     """Validate a complete Kaggle chunk, persist its detections, then render MP4s."""
     results_dir = output_dir / "results"
@@ -91,6 +92,12 @@ def _import_chunk(
         raise RuntimeError(f"Kaggle output is incomplete; missing required files: {missing_files}")
 
     batch_status = json.loads(batch_status_path.read_text(encoding="utf-8"))
+    returned_batch_id = batch_status.get("batch_id")
+    if returned_batch_id != expected_batch_id:
+        raise RuntimeError(
+            f"Kaggle returned output for the wrong batch: expected {expected_batch_id}, "
+            f"received {returned_batch_id!r}. Refusing to import detections."
+        )
     if int(batch_status.get("total_videos", -1)) != len(expected_video_ids):
         raise RuntimeError(
             f"Kaggle batch manifest mismatch: expected {len(expected_video_ids)} videos, "
@@ -186,7 +193,9 @@ def run_kaggle_batch(batch_id: str, videos: list[dict], job_map: dict[str, str])
             _set_batch(batch_id, current_chunk=index + 1)
             output = controller.submit_chunk(batch_id, index + 1, chunk)
             expected_video_ids = {item["video_id"] for item in chunk}
-            completed, failed = _import_chunk(output, job_map, expected_video_ids)
+            completed, failed = _import_chunk(
+                output, job_map, expected_video_ids, expected_batch_id=batch_id
+            )
             total_completed += completed
             total_failed += failed
             _set_batch(batch_id, completed_videos=total_completed, failed_videos=total_failed)
