@@ -1,46 +1,101 @@
 # VISIONNEX Hybrid Detection Pipeline
 
+This document records the implementation actually exercised in the Colab notebook. The vehicle checkpoint remains the original native DAMO .pth; no ONNX conversion is required or assumed.
+
 ## Two-model architecture
 
-VISIONNEX uses two independent detector streams on each video frame:
+### 1. Indian vehicle stream — UVH-26 DAMO-YOLO-L
 
-1. **Vehicle stream — UVH-26 DAMO-YOLO-L**: 14 Indian vehicle classes, consolidated into eight operational categories: Car, Three-wheeler, Two-wheeler, Bus, Truck, LCV / Van, Bicycle and Other.
-2. **People/signal stream — YOLO26x (COCO)**: filters output to Person and Traffic Light. Person detections are tracked; traffic-light detections are returned without tracking. A traffic-light box does not determine red/amber/green state.
+- Repository implementation: DAMO-YOLO Infer class from tools/demo.py.
+- Checkpoint: official UVH-26-MV-DAMO-YOLO-L.pth.
+- Config: configs/uvh26_damoyolo_L.py, derived from damoyolo_tinynasL45_L.py.
+- Input inference size: 640 × 640.
+- Confidence threshold: 0.25.
+- Class-agnostic duplicate suppression: torchvision.ops.nms, IoU threshold 0.85.
+- The original 14 labels are retained in detection records.
 
-Each detector has an independent persistent ByteTrack state. Track IDs are local to a video job and are not cross-camera identities. Every stored detection has an object_type field to avoid class-ID collisions between models.
-
-## Required model artifacts
-
-The UVH-26 DAMO checkpoint used in the Colab experiments is a native DAMO .pth checkpoint. It is **not** directly loadable by Ultralytics. Export it from the matching DAMO-YOLO repository/configuration as an end-to-end ONNX or TensorRT engine with NMS included. The engine must expose the official 14 UVH-26 classes in this exact index order:
-
+UVH-26 class order:
 0 Hatchback, 1 Sedan, 2 SUV, 3 MUV, 4 Bus, 5 Truck, 6 Three-wheeler, 7 Two-wheeler, 8 LCV, 9 Mini-bus, 10 Tempo-traveller, 11 Bicycle, 12 Van, 13 Others.
 
-The adapter uses Ultralytics' ONNX/TensorRT loading path. It validates that there are 14 classes and validates meaningful labels when the export retains them. If the export contains numeric-only class names, its exporter must preserve the documented UVH-26 index order.
+Operational post-processing categories:
+- Car: Hatchback, Sedan, SUV, MUV
+- Three-wheeler
+- Two-wheeler
+- Bus: Bus, Mini-bus, Tempo-traveller
+- Truck
+- LCV / Van: LCV, Van
+- Bicycle
+- Other: Others
 
-YOLO26x loads from yolo26x.pt by default. Ultralytics may download it on first use. Keep all model files outside Git.
+The category mapping does not change the detector's trained labels.
 
-## Configuration
+### 2. Person and signal stream — YOLO26x (COCO)
 
-Set these environment variables (see backend/.env.example):
+- Model: yolo26x.pt.
+- Selected COCO classes: Person (0) and Traffic Light (9).
+- Inference image size: 960.
+- Person confidence threshold: 0.30.
+- Traffic-light object confidence threshold: 0.25.
+- Other COCO classes are discarded.
+- Traffic-light boxes are not signal-state recognition; red/amber/green state is not inferred.
 
-- VISIONNEX_VEHICLE_MODEL: path to exported UVH-26 DAMO end-to-end ONNX/TensorRT engine.
-- VISIONNEX_PEOPLE_MODEL: yolo26x.pt by default.
-- VISIONNEX_VEHICLE_CONF: 0.25.
-- VISIONNEX_PEOPLE_CONF: 0.30.
-- VISIONNEX_SIGNAL_CONF: 0.25.
-- VISIONNEX_IOU: 0.50.
+### 3. Fusion and tracking
 
-The backend API now uses this hybrid detector for uploaded videos. The API's model endpoint reports both detector streams and their configured thresholds.
+The streams are fused into typed detection records. The notebook applies class-agnostic vehicle NMS only to DAMO vehicle boxes; it does not suppress person boxes against vehicles. Independent supervision==0.30.0 ByteTrack instances process vehicle and person detections. Traffic lights remain untracked object detections.
 
-## Evaluation caveats
+ByteTrack settings from the notebook:
+- track_activation_threshold=0.25
+- lost_track_buffer=45
+- frame_rate=30
 
-- Thresholds are research starting values, not validated optimal settings.
-- The Colab experiment used a custom class-agnostic vehicle NMS step. This API integration does not apply class-agnostic NMS across the combined model outputs. Compare precision/recall and crowded-scene visualizations before choosing a production NMS policy.
-- Track IDs are not globally unique physical identities. Cross-camera Re-ID is not implemented.
-- UVH-26 is an image detection dataset, not a synchronized multi-camera tracking benchmark.
-- Traffic-light detection is not traffic-state classification.
-- No accuracy claim is made by this integration. Evaluate on held-out Indian CCTV footage using per-class precision/recall/AP, IDF1/HOTA, fragmentation and ID-switch diagnostics.
+Track IDs are scoped to one video/job and object type. They are not cross-camera identities. The backend resets both trackers for each uploaded video job.
 
-## Safety and data governance
+### 4. Track-level labels
 
-Use only video you are authorized to process. This research prototype is not a certified surveillance or evidentiary system.
+The analysis pipeline retains the original frame prediction, computes a majority stable_class per (object_type, track_id), and applies a manually verified correction only to vehicle Track 113 (Three-wheeler). Person Track 113 remains Person. verification_status distinguishes automatic majority labels from this manual correction.
+
+### 5. Colab experiment reference
+
+The recorded full-video experiment used a 2,936-frame, 30 FPS, 854 × 480, 97.87-second clip. It processed every frame and reported:
+- 70,768 raw vehicle predictions before NMS.
+- 48,495 retained vehicle detections after NMS.
+- 24,193 person detection instances.
+- 2,693 traffic-light detection instances.
+- 7.47 average processing FPS for the hybrid detection pass.
+
+The separate ByteTrack pass reported:
+- 2,936 frames processed.
+- 392 observed vehicle track IDs.
+- 375 observed person track IDs.
+- 64,251 tracked records: 38,940 vehicle, 22,618 person and 2,693 traffic-light records.
+
+These are results from the recorded test clip, not general accuracy metrics. Track-ID counts are not verified unique physical-object counts.
+
+### 6. Required local artifacts and setup
+
+Model files and the DAMO checkout are not committed to Git:
+- UVH-26 .pth checkpoint: backend/models/UVH-26-MV-DAMO-YOLO-L.pth
+- YOLO26x weights: yolo26x.pt or a local path.
+- DAMO repository: third_party/DAMO-YOLO
+- Generated UVH-26 config: third_party/DAMO-YOLO/configs/uvh26_damoyolo_L.py
+
+Prepare DAMO source and its UVH-26 config:
+
+    python scripts/prepare_damo_yolo.py --repo-dir third_party/DAMO-YOLO
+
+Install the DAMO repository requirements after installing a PyTorch/torchvision build compatible with the machine's CUDA/CPU runtime:
+
+    pip install -r third_party/DAMO-YOLO/requirements.txt
+
+Then configure backend/.env from backend/.env.example. The API loads the native .pth checkpoint using DAMO's Infer class and YOLO26x through Ultralytics.
+
+### 7. Evaluation and scope limitations
+
+- Confidence and NMS thresholds are experiment settings, not proven optimal values.
+- NMS IoU 0.85 was the selected notebook setting; lower values may suppress nearby real vehicles and require visual validation.
+- No detection accuracy claim is made without a labelled held-out test set.
+- ByteTrack IDs can fragment or switch; they are not unique vehicle/person identities.
+- UVH-26 is an image dataset, not a synchronized multi-camera identity benchmark.
+- Cross-camera Re-ID, camera registration, traffic-signal state classification, event recognition, ANPR/OCR and evidence chain-of-custody are not implemented by this detector.
+
+Use only video you are authorized to process. This is a research prototype, not a certified surveillance or evidentiary system.
