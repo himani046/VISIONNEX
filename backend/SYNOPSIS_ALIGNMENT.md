@@ -22,7 +22,7 @@ VISIONNEX is a unified AI framework for cross-camera tracking, event intelligenc
 | Person detection | Colab experiment validated; backend integration committed, API runtime validation pending | YOLO26x COCO Person class, confidence 0.30 |
 | Traffic-light object detection | Colab experiment validated; backend integration committed, API runtime validation pending | YOLO26x COCO Traffic Light class, confidence 0.25; no signal-state recognition |
 | Vehicle duplicate suppression | Colab experiment validated; backend integration committed | Class-agnostic torchvision NMS, IoU 0.85 |
-| Within-video tracking | Experiment validated; backend integration committed | Independent ByteTrack streams for vehicle and person; IDs local to a video job |
+| Within-video tracking | Colab experiment validated; backend integration committed, API runtime validation pending | Independent ByteTrack streams for vehicle and person; IDs local to a video job |
 | Track label stabilization | Offline analysis implemented | Majority class per (object_type, track_id); vehicle Track 113 manually verified as Three-wheeler |
 | Operational vehicle categories | Offline analysis implemented | Eight consolidated categories; original and stable class fields retained |
 | Camera registry + geo-tagging | Not implemented | Stable camera IDs, coordinates, metadata and camera-to-video association |
