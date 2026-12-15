@@ -314,27 +314,60 @@ class KaggleBatchController:
         metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
         push_output = self._cli("kernels", "push", "-p", str(kernel_dir), "--accelerator", self.accelerator)
         print(f"[kaggle] Pushed worker kernel {self.kernel_slug}: {push_output}", flush=True)
+        # A shared kernel slug can briefly report the PREVIOUS run's terminal
+        # state immediately after push. Do not mistake that stale status for this
+        # batch. First require evidence that the newly pushed run has started.
+        launch_deadline = time.time() + 15 * 60
+        run_started = False
+        terminal_output = None
+        while time.time() < launch_deadline:
+            output = self._cli("kernels", "status", self.kernel_slug)
+            status_lines = output.strip().splitlines()
+            status_token = status_lines[-1].rsplit(".", 1)[-1].strip().upper() if status_lines else ""
+            if progress:
+                progress({
+                    "batch_id": batch_id, "chunk_index": chunk_index,
+                    "kaggle_status": output, "waiting_for_new_run_start": not run_started,
+                })
+            if status_token in {"QUEUED", "PENDING", "STARTING", "INITIALIZED", "RUNNING"}:
+                run_started = True
+                print(
+                    f"[kaggle] New execution observed for batch={batch_id}: {status_token}",
+                    flush=True,
+                )
+                break
+            # COMPLETE/CANCEL/ERROR before observing this run start can belong to
+            # the previous execution. Keep polling; never download its artifacts.
+            print(
+                f"[kaggle] Waiting for new execution to start; current status="
+                f"{status_token or output!r} batch={batch_id}",
+                flush=True,
+            )
+            time.sleep(15)
+        if not run_started:
+            raise KaggleWorkerError(
+                f"Kaggle did not expose a new queued/running execution within 15 minutes "
+                f"after pushing batch={batch_id}. Refusing to download potentially stale "
+                "output from the shared kernel slug."
+            )
+
         deadline = time.time() + 60 * 60 * 6
         while time.time() < deadline:
             output = self._cli("kernels", "status", self.kernel_slug)
-            # Kaggle CLI reports enum-like values such as KernelWorkerStatus.RUNNING.
-            # Compare the terminal token rather than substrings (INCOMPLETE is not success).
             status_lines = output.strip().splitlines()
             status_token = status_lines[-1].rsplit(".", 1)[-1].strip().upper() if status_lines else ""
             if progress:
                 progress({"batch_id": batch_id, "chunk_index": chunk_index, "kaggle_status": output})
             if status_token in {"COMPLETE", "COMPLETED", "SUCCESS", "SUCCEEDED"}:
+                terminal_output = output
                 break
             if "CANCEL" in status_token:
-                # A user may cancel a Kaggle session after the worker has already
-                # written its results. Do not discard potentially complete output:
-                # download it and let the backend validate required files and the
-                # exact batch_id before importing anything.
                 print(
-                    f"[kaggle] Kernel reports cancellation for batch={batch_id}; "
+                    f"[kaggle] Kernel reports cancellation for active batch={batch_id}; "
                     "checking whether complete, matching output is available.",
                     flush=True,
                 )
+                terminal_output = output
                 break
             if status_token in {"ERROR", "FAILED", "FAILURE"}:
                 raise KaggleWorkerError(f"Kaggle kernel did not complete: {output}")
