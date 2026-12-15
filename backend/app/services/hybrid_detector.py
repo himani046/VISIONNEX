@@ -93,11 +93,13 @@ class HybridDetector:
 
         config = parse_config(str(self.damo_config))
         damo_device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        output_dir = Path.cwd() / "outputs" / "visionnex"
+        output_dir.mkdir(parents=True, exist_ok=True)
         self.vehicle = Infer(
             config,
             infer_size=[640, 640],
             device=damo_device,
-            output_dir=str(Path.cwd() / "outputs" / "visionnex"),
+            output_dir=str(output_dir),
             ckpt=str(self.vehicle_weights),
         )
         self.vehicle_class_names = list(self.vehicle.class_names)
