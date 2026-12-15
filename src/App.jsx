@@ -33,7 +33,7 @@ return <main className="vx">
 <nav className="rail"><div className="brand-mark"><Crosshair size={22}/></div><small>VX / OPS</small>{modes.map(([id,I,label])=><button key={id} className={mode===id?'active':''} onClick={()=>{M(id);document.getElementById(id+"-section")?.scrollIntoView({behavior:"smooth",block:"start"})}} title={label}><I size={19}/><span>{label}</span>{mode===id&&<motion.i layoutId="activeNav"/>}</button>)}<footer><span className="secure-dot"/> <small>SECURE<br/>SESSION</small></footer></nav>
 
 <section className="main">
-{<div id="command-section" className="command-page">
+<div id="command-section" className="command-page">
 <section className="scene-stage">
 <div className="stage-toolbar"><span className="stage-brand">CITY NETWORK <b>/</b> INDORE</span><div className="stage-search"><Search size={14}/><input placeholder="Search camera, vehicle or location" value={plate} onChange={e=>P(e.target.value)}/></div><span className="stage-pill">LIVE NETWORK <i/> 04 / 05</span></div>
 <aside className="camera-selector"><div className="selector-heading">CAMERA LOCATIONS <small>05 NODES</small></div>{cams.map((c,i)=><button key={c.id} className={cam===c.id?'camera-choice selected':'camera-choice'} onClick={()=>selectCamera(c.id)}><span className="camera-thumb"><Video size={18}/><i/></span><span className="camera-choice-copy"><b>{c.name}</b><small>{c.id} · {c.status}</small></span><em>{c.n}</em></button>)}</aside>
