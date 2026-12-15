@@ -1,4 +1,9 @@
-from backend.app.services.track_postprocessing import build_track_labels
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+
+from app.services.track_postprocessing import build_track_labels
 
 
 def row(kind, track, name, confidence=0.5):
