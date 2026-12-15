@@ -24,6 +24,9 @@ export default function App() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [file, setFile] = useState(null);
+  const [useKaggle, setUseKaggle] = useState(false);
+  const [batchFiles, setBatchFiles] = useState([]);
+  const [batch, setBatch] = useState(null);
   const [cameraForm, setCameraForm] = useState({ name: '', location: '', latitude: '', longitude: '' });
   const [registering, setRegistering] = useState(false);
 
@@ -66,6 +69,19 @@ export default function App() {
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [activeJob, loadDashboard]);
 
+  useEffect(() => {
+    const id = batch?.batch_id || batch?.id;
+    if (!id) return undefined;
+    let cancelled = false;
+    const refreshBatch = async () => {
+      try { const result = await api.kaggleBatch(id); if (!cancelled) { setBatch(result); if (['completed','partial','failed'].includes(result.status)) loadDashboard(); } }
+      catch (err) { if (!cancelled) setError(err.message); }
+    };
+    refreshBatch();
+    const timer = window.setInterval(refreshBatch, 10000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [batch?.batch_id, batch?.id, loadDashboard]);
+
   const cameraPoints = useMemo(() => cameras.map((camera) => ({
     id: camera.id, name: camera.name, lat: camera.latitude, lng: camera.longitude,
     status: camera.status, n: 0,
@@ -81,9 +97,17 @@ export default function App() {
 
   const handleUpload = async (event) => {
     event.preventDefault();
-    if (!file) return;
+    if (useKaggle ? !batchFiles.length : !file) return;
     setUploading(true); setError(''); setNotice('');
     try {
+      if (useKaggle) {
+        const result = await api.uploadKaggleBatch(batchFiles);
+        setBatch(result);
+        setNotice('Kaggle batch accepted. Videos will run in sequential GPU chunks.');
+        setBatchFiles([]);
+        event.target.reset();
+        return;
+      }
       const result = await api.upload(file);
       setActiveJob(result.job_id);
       setJobs((current) => [{ id: result.job_id, filename: file.name, status: result.status }, ...current.filter((item) => item.id !== result.job_id)]);
@@ -140,11 +164,13 @@ export default function App() {
       </section>
 
       <section id="ingestion" className="live-panel ingestion-panel">
-        <div className="panel-heading"><div><small className="eyebrow">01 / INGESTION</small><h2>Process a video</h2><p>The API accepts a file and queues it for the configured UVH-26 + YOLO26x inference service.</p></div><span className="panel-tag"><Wifi size={13}/> PERSISTENT API</span></div>
+        <div className="panel-heading"><div><small className="eyebrow">01 / INGESTION</small><h2>Process videos</h2><p>Run one video locally or submit a multi-video batch to Kaggle GPU.</p></div><span className="panel-tag"><Wifi size={13}/> PERSISTENT API</span></div>
         <form className="upload-form" onSubmit={handleUpload}>
-          <label className="file-drop"><FileVideo size={25}/><strong>{file?.name || 'Choose a traffic video'}</strong><small>MP4, AVI, MOV, MKV or M4V · maximum 500 MB</small><input type="file" accept=".mp4,.avi,.mov,.mkv,.m4v,video/*" onChange={(e) => setFile(e.target.files?.[0] || null)}/></label>
-          <button className="primary-action" type="submit" disabled={!file || uploading || health !== 'online'}>{uploading ? <Loader2 className="spin" size={16}/> : <Upload size={16}/>} {uploading ? 'UPLOADING…' : 'UPLOAD & PROCESS'}</button>
+          <label className="file-drop"><FileVideo size={25}/><strong>{useKaggle ? (batchFiles.length ? batchFiles.length + ' videos selected' : 'Choose a batch of traffic videos') : (file?.name || 'Choose a traffic video')}</strong><small>MP4, AVI, MOV, MKV or M4V · maximum 500 MB per video</small><input type="file" multiple={useKaggle} accept=".mp4,.avi,.mov,.mkv,.m4v,video/*" onChange={(e) => { if (useKaggle) setBatchFiles(Array.from(e.target.files || [])); else setFile(e.target.files?.[0] || null); }}/></label>
+          <label className="kaggle-toggle"><input type="checkbox" checked={useKaggle} onChange={(e) => { setUseKaggle(e.target.checked); setFile(null); setBatchFiles([]); }}/><span><b>Use Kaggle GPU</b><small>Multi-video batch · sequential GPU chunks</small></span></label>
+          <button className="primary-action" type="submit" disabled={(useKaggle ? !batchFiles.length : !file) || uploading || health !== 'online'}>{uploading ? <Loader2 className="spin" size={16}/> : <Upload size={16}/>} {uploading ? 'UPLOADING…' : 'UPLOAD & PROCESS'}</button>
         </form>
+        {batch && <div className="job-card batch-card"><div className="job-title"><div><small>KAGGLE GPU BATCH · {batch.id || batch.batch_id}</small><strong>{batch.total_videos} videos · chunk {batch.current_chunk || 0} / {batch.total_chunks || '—'}</strong></div><span className={'job-status ' + batch.status}>{pretty(batch.status)}</span></div><div className="job-stats"><span>Completed <b>{batch.completed_videos || 0}</b></span><span>Failed <b>{batch.failed_videos || 0}</b></span><span>Total <b>{batch.total_videos}</b></span></div><div className="progress-track"><i style={{width: Math.min(100, (((batch.completed_videos || 0) + (batch.failed_videos || 0)) / Math.max(1, batch.total_videos)) * 100) + '%'}}/></div>{batch.error && <p className="job-error">{batch.error}</p>}<small className="data-note">Per-video results become available when each GPU chunk finishes.</small></div>}
         {job && <div className="job-card"><div className="job-title"><div><small>ACTIVE PROCESSING JOB</small><strong>{job.filename || job.id}</strong></div><span className={'job-status ' + job.status}>{pretty(job.status)}</span></div><div className="job-stats"><span>Frames <b>{job.processed_frames ?? 0} / {job.total_frames || '—'}</b></span><span>Detection records <b>{job.detection_count ?? detections.length}</b></span><span>Created <b>{formatTime(job.created_at)}</b></span></div>{job.total_frames > 0 && <div className="progress-track"><i style={{width: Math.min(100, ((job.processed_frames || 0) / job.total_frames) * 100) + '%'}}/></div>}{['queued', 'processing'].includes(job.status) && !job.cancel_requested && <button className="secondary-action cancel-job-action" onClick={async () => { try { await api.cancelJob(job.id); setJob((current) => current ? { ...current, cancel_requested: true } : current); setNotice('Cancellation requested. The current inference step will finish before processing stops.'); } catch (err) { setError(err.message || 'Could not cancel this job.'); } }}>STOP JOB</button>}{job.cancel_requested && <p className="job-error">Cancellation requested…</p>}{job.status === 'failed' && <p className="job-error">{job.error}</p>}{job.status === 'completed' && <p className="job-complete"><CheckCircle2 size={14}/> Processing completed. Observations loaded from SQLite.</p>}{job.status === 'cancelled' && <p className="job-error">Job cancelled. Previously saved detections remain available.</p>}</div>}
       </section>
 
