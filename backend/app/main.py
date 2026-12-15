@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from typing import Any
 
 import cv2
-from fastapi import BackgroundTasks, FastAPI, File, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -128,12 +128,15 @@ def init_db() -> None:
             processed_frames INTEGER DEFAULT 0,
             detection_count INTEGER DEFAULT 0,
             error TEXT,
-            source_path TEXT
+            source_path TEXT,
+            camera_id TEXT
         )
         """)
         job_columns = {row["name"] for row in con.execute("PRAGMA table_info(jobs)")}
         if "source_path" not in job_columns:
             con.execute("ALTER TABLE jobs ADD COLUMN source_path TEXT")
+        if "camera_id" not in job_columns:
+            con.execute("ALTER TABLE jobs ADD COLUMN camera_id TEXT")
 
 
 @app.on_event("startup")
@@ -332,11 +335,17 @@ def models() -> dict[str, Any]:
 
 
 @app.post("/api/v1/videos", status_code=202)
-async def upload_video(background: BackgroundTasks, file: UploadFile = File(...)) -> dict[str, Any]:
+async def upload_video(background: BackgroundTasks, file: UploadFile = File(...), camera_id: str | None = Form(default=None)) -> dict[str, Any]:
     allowed = {".mp4", ".avi", ".mov", ".mkv", ".m4v"}
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in allowed:
         raise HTTPException(415, "Unsupported video format. Use mp4, avi, mov, mkv or m4v.")
+
+    if camera_id:
+        with db() as con:
+            camera = con.execute("SELECT id FROM cameras WHERE id=?", (camera_id,)).fetchone()
+        if camera is None:
+            raise HTTPException(404, "Selected camera was not found. Register it before uploading footage.")
 
     job_id = str(uuid.uuid4())
     destination = UPLOADS / f"{job_id}{suffix}"
@@ -364,6 +373,7 @@ async def upload_video(background: BackgroundTasks, file: UploadFile = File(...)
         "detection_count": 0,
         "error": None,
         "video_path": str(destination),
+        "camera_id": camera_id,
     }
     with _jobs_lock:
         _jobs[job_id] = job
@@ -561,7 +571,7 @@ def list_jobs(limit: int = 50) -> dict[str, Any]:
     with db() as con:
         rows = con.execute(
             """SELECT id, filename, status, created_at, completed_at,
-                      total_frames, processed_frames, detection_count, error
+                      total_frames, processed_frames, detection_count, error, camera_id
                FROM jobs ORDER BY created_at DESC LIMIT ?""",
             (limit,),
         ).fetchall()
