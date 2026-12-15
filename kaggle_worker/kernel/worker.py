@@ -1,4 +1,4 @@
-""""Kaggle GPU entrypoint for VISIONNEX batch processing.
+"""Kaggle GPU entrypoint for VISIONNEX batch processing.
 
 Input dataset layout (the Kaggle mount may add one or more parent directories):
   videos/<video_id>/<original_filename>
@@ -27,7 +27,7 @@ LOG_EVERY_FRAMES = 50
 
 
 def write_json(path: Path, payload: dict) -> None:
-    path.write_text(json.dumps(payload, ensure_ascii=False) + "\\n", encoding="utf-8")
+    path.write_text(json.dumps(payload, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def run(command: list[str], cwd: Path | None = None) -> None:
@@ -168,7 +168,7 @@ def main() -> None:
                             "class_name": detection.class_name,
                             "confidence": detection.confidence,
                             "x1": x1, "y1": y1, "x2": x2, "y2": y2,
-                        }) + "\\n")
+                        }) + "\n")
                         detection_count += 1
                     frame_index += 1
                     processed_frames += 1
@@ -205,7 +205,7 @@ def main() -> None:
                 "failed_videos": failed,
                 "total_videos": total_videos,
             }
-            status_out.write(json.dumps(status) + "\\n")
+            status_out.write(json.dumps(status) + "\n")
             status_out.flush()
             detections_out.flush()
             print(json.dumps({"batch_progress": index, "total_videos": total_videos, "video": status}), flush=True)
