@@ -22,6 +22,27 @@ The validated Colab architecture is preserved in the backend:
 
 No ONNX/TensorRT conversion is required by this implementation. See docs/hybrid_detection_architecture.md for exact checkpoint/config setup and the recorded Colab experiment.
 
+### Model weights — download before local inference
+
+The model checkpoints are intentionally **not stored in this Git repository**. Download the exact weights used by the hybrid pipeline from their official model repositories:
+
+| Model | Purpose | Download | Destination |
+|---|---|---|---|
+| UVH-26 DAMO-YOLO-L | 14 Indian vehicle classes | [Download .pth (348 MB)](https://huggingface.co/iisc-aim/UVH-26/resolve/main/weights/DAMO-YOLO-L/UVH-26-MV-DAMO-YOLO-L.pth) | `backend/models/UVH-26-MV-DAMO-YOLO-L.pth` |
+| YOLO26x | Person and traffic-light detection | [Download .pt (119 MB)](https://huggingface.co/Ultralytics/YOLO26/resolve/main/yolo26x.pt) | Project root: `yolo26x.pt` |
+
+Sources: [AIM@IISc UVH-26 model card](https://huggingface.co/iisc-aim/UVH-26) · [Ultralytics YOLO26 weights](https://huggingface.co/Ultralytics/YOLO26).
+
+Create the vehicle-model directory before saving the checkpoint:
+
+    mkdir -p backend/models
+
+On Windows PowerShell:
+
+    New-Item -ItemType Directory -Force backend\models
+
+Keep both downloaded weight files out of Git. The repository's `.gitignore` excludes model artifacts; do not force-add them. If YOLO26x is not placed in the project root, Ultralytics may download it automatically on first model initialization when network access is available.
+
 ### Prepare DAMO-YOLO
 
 From the repository root:
@@ -33,9 +54,9 @@ Install a PyTorch and torchvision build appropriate for your hardware, then inst
     pip install -r backend/requirements.txt
     pip install -r third_party/DAMO-YOLO/requirements.txt
 
-Place the official UVH-26 checkpoint at backend/models/UVH-26-MV-DAMO-YOLO-L.pth. Copy backend/.env.example to backend/.env and adjust paths if needed. YOLO26x weights may download on first inference.
+Copy backend/.env.example to backend/.env and confirm the model paths point to the downloaded files. The expected vehicle checkpoint path is backend/models/UVH-26-MV-DAMO-YOLO-L.pth.
 
-Start the API:
+Start the API from the repository root:
 
     uvicorn app.main:app --app-dir backend --reload --host 0.0.0.0 --port 8000
 
