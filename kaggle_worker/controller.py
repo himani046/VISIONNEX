@@ -72,7 +72,7 @@ class KaggleBatchController:
             raise KaggleWorkerError((exc.stderr or exc.stdout or str(exc)).strip()) from exc
         return result.stdout.strip()
 
-    def _stage_chunk(self, batch_id: str, chunk_index: int, videos: list[dict]) -> Path:
+    def _stage_chunk(self, batch_id: str, chunk_index: int, videos: list[dict], dataset_slug: str) -> Path:
         stage = self.workdir / batch_id / f"chunk-{chunk_index:04d}"
         if stage.exists():
             shutil.rmtree(stage)
@@ -104,48 +104,65 @@ class KaggleBatchController:
         (stage / "manifest.json").write_text(json.dumps({"batch_id": batch_id, "videos": manifest}, indent=2), encoding="utf-8")
         metadata = {
             "title": f"VISIONNEX batch {batch_id[:8]} chunk {chunk_index}",
-            "id": self.dataset_slug,
+            "id": dataset_slug,
             "licenses": [{"name": "CC0-1.0"}],
         }
         (stage / "dataset-metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
         return stage
 
     def submit_chunk(self, batch_id: str, chunk_index: int, videos: list[dict], progress: Callable[[dict], None] | None = None) -> Path:
-        stage = self._stage_chunk(batch_id, chunk_index, videos)
+        # Never reuse a mutable Kaggle dataset/kernel slug between batches.
+        # A unique pair prevents a new kernel run from silently consuming an
+        # older dataset version or downloading another batch's output.
+        batch_token = batch_id.replace("-", "").lower()[:12]
+        dataset_name = f"visionnex-input-{batch_token}-c{chunk_index}"
+        kernel_name = f"visionnex-worker-{batch_token}-c{chunk_index}"
+        dataset_slug = f"{self.username}/{dataset_name}"
+        kernel_slug = f"{self.username}/{kernel_name}"
+
+        stage = self._stage_chunk(batch_id, chunk_index, videos, dataset_slug)
         try:
             self._cli("datasets", "create", "-p", str(stage), "--dir-mode", "zip")
         except KaggleWorkerError as exc:
-            # An existing dataset is updated with a new version for each chunk.
+            # A retry of the same batch/chunk may already have created its
+            # unique dataset. Version that exact dataset, never the shared one.
             if "already exists" not in str(exc).lower() and "409" not in str(exc):
                 raise
             self._cli("datasets", "version", "-p", str(stage), "-m", f"VISIONNEX {batch_id} chunk {chunk_index}", "--dir-mode", "zip")
-        kernel_dir = self.repo_root / "kaggle_worker" / "kernel"
+
+        source_kernel_dir = self.repo_root / "kaggle_worker" / "kernel"
+        kernel_dir = self.workdir / batch_id / f"kernel-{chunk_index:04d}"
+        if kernel_dir.exists():
+            shutil.rmtree(kernel_dir)
+        shutil.copytree(source_kernel_dir, kernel_dir)
         metadata_path = kernel_dir / "kernel-metadata.json"
         metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-        metadata["id"] = self.kernel_slug
-        metadata["title"] = "VISIONNEX Batch Worker"
-        metadata["dataset_sources"] = [self.dataset_slug]
+        metadata["id"] = kernel_slug
+        metadata["title"] = f"VISIONNEX {batch_token} chunk {chunk_index}"
+        metadata["dataset_sources"] = [dataset_slug]
         metadata["enable_gpu"] = True
         metadata["enable_internet"] = True
         metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+
         push_output = self._cli("kernels", "push", "-p", str(kernel_dir), "--accelerator", self.accelerator)
-        print(f"[kaggle] Pushed worker kernel {self.kernel_slug}: {push_output}", flush=True)
+        print(f"[kaggle] Batch {batch_id} chunk {chunk_index} uses dataset {dataset_slug} and kernel {kernel_slug}", flush=True)
+        print(f"[kaggle] Pushed worker kernel {kernel_slug}: {push_output}", flush=True)
         deadline = time.time() + 60 * 60 * 6
         while time.time() < deadline:
-            output = self._cli("kernels", "status", self.kernel_slug)
+            output = self._cli("kernels", "status", kernel_slug)
             lowered = output.lower()
             if progress:
-                progress({"batch_id": batch_id, "chunk_index": chunk_index, "kaggle_status": output})
+                progress({"batch_id": batch_id, "chunk_index": chunk_index, "kaggle_kernel": kernel_slug, "kaggle_dataset": dataset_slug, "kaggle_status": output})
             if any(word in lowered for word in ("complete", "completed", "success")):
                 break
             if any(word in lowered for word in ("error", "failed", "cancel")):
-                raise KaggleWorkerError(f"Kaggle kernel did not complete: {output}")
+                raise KaggleWorkerError(f"Kaggle kernel {kernel_slug} did not complete: {output}")
             time.sleep(30)
         else:
-            raise KaggleWorkerError("Timed out waiting for Kaggle kernel after six hours.")
+            raise KaggleWorkerError(f"Timed out waiting for Kaggle kernel {kernel_slug} after six hours.")
         output_dir = self.workdir / batch_id / f"output-{chunk_index:04d}"
         output_dir.mkdir(parents=True, exist_ok=True)
-        self._cli("kernels", "output", self.kernel_slug, "-p", str(output_dir))
+        self._cli("kernels", "output", kernel_slug, "-p", str(output_dir))
         return output_dir
 
     def run_batch(self, batch_id: str, videos: list[dict], progress: Callable[[dict], None] | None = None) -> list[Path]:
