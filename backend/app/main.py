@@ -59,6 +59,7 @@ _jobs: dict[str, dict[str, Any]] = {}
 _jobs_lock = threading.Lock()
 _model: YOLO | None = None
 _model_lock = threading.Lock()
+_inference_lock = threading.Lock()
 
 
 @contextmanager
@@ -135,7 +136,7 @@ def persist_job(job: dict[str, Any]) -> None:
         """, job)
 
 
-def run_inference(job_id: str, video_path: str) -> None:
+def _run_inference(job_id: str, video_path: str) -> None:
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         update_job(job_id, status="failed", error="OpenCV could not open this video.", completed_at=datetime.now(timezone.utc).isoformat())
@@ -219,6 +220,12 @@ def run_inference(job_id: str, video_path: str) -> None:
         persist_job(_jobs[job_id])
     finally:
         cap.release()
+
+
+def run_inference(job_id: str, video_path: str) -> None:
+    # Persistent tracker state must not be shared by concurrent video jobs.
+    with _inference_lock:
+        _run_inference(job_id, video_path)
 
 
 @app.get("/")
