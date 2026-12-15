@@ -27,6 +27,7 @@ export const api = {
     data.append('file', file);
     return request('/api/v1/videos', { method: 'POST', body: data });
   },
+  jobs: (limit = 50) => request(`/api/v1/jobs?limit=${limit}`),
   job: (id) => request(`/api/v1/jobs/${encodeURIComponent(id)}`),
   detections: (id, limit = 500) => request(`/api/v1/jobs/${encodeURIComponent(id)}/detections?limit=${limit}`),
   search: (params) => request(`/api/v1/search?${new URLSearchParams(params)}`),
