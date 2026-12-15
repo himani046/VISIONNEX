@@ -69,6 +69,8 @@ class HybridDetector:
         people_imgsz: int = 960,
         device: str | None = None,
     ) -> None:
+        if isinstance(device, str):
+            device = device.strip() or None
         self.vehicle_weights = Path(vehicle_weights).expanduser().resolve()
         self.damo_repo = Path(damo_repo).expanduser().resolve()
         self.damo_config = Path(damo_config).expanduser().resolve()
