@@ -48,7 +48,7 @@ Open http://localhost:8000/docs. Upload authorized video using POST /api/v1/vide
 
 ## Implementation status
 
-**Implemented prototype:** video-file upload, OpenCV decoding, native UVH-26 DAMO vehicle inference, YOLO26x person/traffic-light inference, vehicle NMS, independent ByteTrack streams, typed SQLite detection persistence, job status/progress, REST endpoints and WebSocket progress updates. Offline analysis also includes track-level class stabilization, one manually verified vehicle-track correction (vehicle Track 113), and operational vehicle-category mapping.
+**Implemented prototype:** video-file upload, OpenCV decoding, typed SQLite detection persistence, job status/progress, REST endpoints and WebSocket progress updates. The hybrid UVH-26 DAMO + YOLO26x detector, vehicle NMS and independent ByteTrack pipeline were validated in Colab; their native-checkpoint backend integration is now committed, with runtime validation on the API still pending. Offline analysis includes track-level class stabilization, the manually verified correction for vehicle Track 113, and operational vehicle-category mapping.
 
 **Not implemented yet:** RTSP camera ingestion, camera registration/geo-tagging, crowd density analytics, cross-camera Re-ID, ANPR/OCR, traffic-event rules, traffic-signal state recognition, vector search, evidence clip retrieval, authentication, audit trail and evidence chain-of-custody. Track IDs are local to one video job and must not be interpreted as cross-camera identities.
 
