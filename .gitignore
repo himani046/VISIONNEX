@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.env
+.pytest_cache/
+.mypy_cache/
+
+# Model weights and local inference data
+*.pt
+*.onnx
+*.engine
+backend/data/
+data/
+
+# Frontend
+node_modules/
+dist/
