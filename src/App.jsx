@@ -30,7 +30,17 @@ const found=useMemo(()=>cars.filter(x=>(!plate||x.plate.toLowerCase().includes(p
 const notify=(s)=>{Toast(s);window.setTimeout(()=>Toast(''),2400)};
 const selectCamera=id=>{C(id);notify(cams.find(x=>x.id===id)?.name+' selected')};
 return <main className="vx">
-<nav className="rail"><div className="brand-mark"><Crosshair size={22}/></div><small>VX / OPS</small>{modes.map(([id,I,label])=><button key={id} className={mode===id?'active':''} onClick={()=>{M(id);document.getElementById(id+"-section")?.scrollIntoView({behavior:"smooth",block:"start"})}} title={label}><I size={19}/><span>{label}</span>{mode===id&&<motion.i layoutId="activeNav"/>}</button>)}<footer><span className="secure-dot"/> <small>SECURE<br/>SESSION</small></footer></nav>
+<header className="top-dock">
+  <a className="dock-brand" href="#command-section" onClick={e=>{e.preventDefault();M('command');document.getElementById('command-section')?.scrollIntoView({behavior:'smooth'})}}>
+    <span className="dock-mark"><Crosshair size={20}/></span><span><b>VISIONNEX</b><small>INDORE / CITY INTELLIGENCE</small></span>
+  </a>
+  <nav className="dock-nav" aria-label="Primary navigation">
+    {modes.map(([id,I,label])=><motion.button key={id} className={mode===id?'dock-item active':'dock-item'} onClick={()=>{M(id);document.getElementById(id+'-section')?.scrollIntoView({behavior:'smooth',block:'start'})}} whileHover={{y:-4,scale:1.07}} whileTap={{scale:.96}} transition={{type:'spring',stiffness:420,damping:24}}>
+      <I size={17}/><span>{label}</span>{mode===id&&<motion.i layoutId="dockActive" transition={{type:'spring',stiffness:400,damping:32}}/>}
+    </motion.button>)}
+  </nav>
+  <div className="dock-status"><span><i/> 04 / 05 NODES</span><time>{clock.toLocaleTimeString('en-IN',{hour12:false})} IST</time><button onClick={()=>{M('evidence');document.getElementById('evidence-section')?.scrollIntoView({behavior:'smooth'})}}><Search size={15}/> ARCHIVE <kbd>⌘ K</kbd></button></div>
+</header>
 
 <section className="main">
 <div id="command-section" className="command-page">
