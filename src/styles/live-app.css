@@ -146,3 +146,18 @@
  .event-status,.event-list button{grid-column:2;justify-self:start}
  .observation-filters{flex-direction:column}
 }
+
+/* Scroll fix: the legacy .vx shell uses a fixed 100vh grid and body overflow:hidden.
+   The live dashboard is a document-flow page, so release those constraints here. */
+html:has(.live-app),body:has(.live-app),#root:has(.live-app){
+  height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;
+}
+body:has(.live-app){position:static!important}
+#root:has(.live-app){display:block!important}
+.live-app.vx{
+  display:block!important;position:relative!important;
+  width:100%;height:auto!important;min-height:100vh!important;
+  max-height:none!important;overflow:visible!important;
+}
+.live-app .top-dock{position:sticky;top:0}
+.live-app .live-shell{height:auto!important;min-height:0!important;overflow:visible!important}
