@@ -112,6 +112,7 @@ export default function App() {
   };
 
   const selectJob = (id) => { setActiveJob(id); setError(''); };
+  const activeProcessingJobs = jobs.filter((item) => ['queued', 'processing'].includes(String(item.status || '').toLowerCase())).length;
   const eventCount = summary?.open_events ?? events.filter((item) => item.status === 'OPEN').length;
   const totalDetections = summary?.detections_by_type?.reduce((sum, item) => sum + item.records, 0) ?? 0;
 
@@ -134,7 +135,7 @@ export default function App() {
       <section className="live-metrics">
         <article><span><Camera size={16}/></span><small>REGISTERED CAMERAS</small><strong>{summary?.registered_cameras ?? cameras.length}</strong></article>
         <article><span><Database size={16}/></span><small>DETECTION RECORDS</small><strong>{totalDetections.toLocaleString()}</strong></article>
-        <article><span><Archive size={16}/></span><small>PROCESSING JOBS</small><strong>{summary?.jobs?.total ?? '—'}</strong></article>
+        <article><span><Archive size={16}/></span><small>ACTIVE JOBS</small><strong>{activeProcessingJobs}</strong></article>
         <article><span><AlertTriangle size={16}/></span><small>OPEN EVENT CANDIDATES</small><strong>{eventCount}</strong></article>
       </section>
 
