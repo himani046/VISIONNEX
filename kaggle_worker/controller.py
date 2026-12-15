@@ -184,6 +184,88 @@ class KaggleBatchController:
             )
             return self._submit_chunk_locked(batch_id, chunk_index, videos, progress)
 
+    def _download_validated_output(
+        self, batch_id: str, chunk_index: int, videos: list[dict], output_dir: Path,
+        attempts: int = 8, retry_delay: int = 20,
+    ) -> Path:
+        """Retry Kaggle artifact publication until this exact chunk is downloadable.
+
+        Kaggle can report a terminal kernel state before its output artifacts are
+        immediately available through the CLI. Each attempt starts with a clean
+        destination so stale files can never satisfy validation.
+        """
+        expected_ids = {item["video_id"] for item in videos}
+        last_problem = "Kaggle output has not been published yet."
+        for attempt in range(1, attempts + 1):
+            if output_dir.exists():
+                shutil.rmtree(output_dir)
+            output_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                cli_output = self._cli(
+                    "kernels", "output", self.kernel_slug, "-p", str(output_dir)
+                )
+                results_dir = output_dir / "results"
+                required = [
+                    results_dir / "batch_status.json",
+                    results_dir / "video_status.jsonl",
+                    results_dir / "detections.jsonl",
+                ]
+                missing = [str(path) for path in required if not path.is_file()]
+                if missing:
+                    last_problem = f"Downloaded output is missing required files: {missing}. CLI: {cli_output}"
+                else:
+                    batch_status = json.loads(required[0].read_text(encoding="utf-8"))
+                    if batch_status.get("batch_id") != batch_id:
+                        last_problem = (
+                            "Downloaded output belongs to a different batch: "
+                            f"expected={batch_id}, received={batch_status.get('batch_id')!r}."
+                        )
+                    elif int(batch_status.get("total_videos", -1)) != len(expected_ids):
+                        last_problem = (
+                            "Downloaded output has the wrong video count: "
+                            f"expected={len(expected_ids)}, received={batch_status.get('total_videos')!r}."
+                        )
+                    else:
+                        returned_ids = set()
+                        for line in required[1].read_text(encoding="utf-8").splitlines():
+                            if line.strip():
+                                row = json.loads(line)
+                                video_id = row.get("video_id")
+                                if video_id in returned_ids:
+                                    raise ValueError(f"Duplicate video status for {video_id}.")
+                                returned_ids.add(video_id)
+                                if row.get("status") not in {"completed", "failed"}:
+                                    raise ValueError(
+                                        f"Video {video_id} has non-terminal status {row.get('status')!r}."
+                                    )
+                        if returned_ids != expected_ids:
+                            last_problem = (
+                                "Downloaded output video IDs do not match this chunk: "
+                                f"missing={sorted(expected_ids - returned_ids)}, "
+                                f"unexpected={sorted(returned_ids - expected_ids)}."
+                            )
+                        else:
+                            print(
+                                f"[kaggle-output] Validated artifacts for batch={batch_id} "
+                                f"chunk={chunk_index} attempt={attempt}/{attempts}.",
+                                flush=True,
+                            )
+                            return output_dir
+            except (KaggleWorkerError, OSError, ValueError, json.JSONDecodeError) as exc:
+                last_problem = str(exc)
+            print(
+                f"[kaggle-output] Artifacts not ready for batch={batch_id} "
+                f"chunk={chunk_index} attempt={attempt}/{attempts}: {last_problem}",
+                flush=True,
+            )
+            if attempt < attempts:
+                time.sleep(retry_delay)
+        raise KaggleWorkerError(
+            f"Kaggle kernel reached a terminal state, but matching output for "
+            f"batch={batch_id} chunk={chunk_index} was not downloadable after "
+            f"{attempts} attempts: {last_problem}"
+        )
+
     def _submit_chunk_locked(self, batch_id: str, chunk_index: int, videos: list[dict], progress: Callable[[dict], None] | None = None) -> Path:
         stage = self._stage_chunk(batch_id, chunk_index, videos)
         try:
@@ -257,9 +339,7 @@ class KaggleBatchController:
         else:
             raise KaggleWorkerError("Timed out waiting for Kaggle kernel after six hours.")
         output_dir = self.workdir / batch_id / f"output-{chunk_index:04d}"
-        output_dir.mkdir(parents=True, exist_ok=True)
-        self._cli("kernels", "output", self.kernel_slug, "-p", str(output_dir))
-        return output_dir
+        return self._download_validated_output(batch_id, chunk_index, videos, output_dir)
 
     def run_batch(self, batch_id: str, videos: list[dict], progress: Callable[[dict], None] | None = None) -> list[Path]:
         outputs = []
