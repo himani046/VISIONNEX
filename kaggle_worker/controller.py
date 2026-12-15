@@ -13,6 +13,8 @@ import subprocess
 import time
 import uuid
 from pathlib import Path
+
+from dotenv import dotenv_values
 from typing import Callable
 
 
@@ -22,17 +24,34 @@ class KaggleWorkerError(RuntimeError):
 
 class KaggleBatchController:
     def __init__(self, workdir: str | Path = "./data/kaggle") -> None:
-        self.workdir = Path(workdir).resolve()
-        self.username = os.getenv("VISIONNEX_KAGGLE_USERNAME", "").strip()
-        self.dataset_slug = os.getenv("VISIONNEX_KAGGLE_DATASET_SLUG", "").strip()
-        self.kernel_slug = os.getenv("VISIONNEX_KAGGLE_KERNEL_SLUG", "").strip()
-        self.chunk_size = max(1, int(os.getenv("VISIONNEX_KAGGLE_BATCH_SIZE", "10")))
-        self.accelerator = os.getenv("VISIONNEX_KAGGLE_ACCELERATOR", "NvidiaTeslaT4").strip()
         self.repo_root = Path(__file__).resolve().parents[1]
+        self.workdir = Path(workdir).resolve()
+
+        # FastAPI's Pydantic Settings reads backend/.env, but these controller
+        # values are not part of that Settings model. Load the same file here;
+        # real process environment variables always take precedence.
+        env_file = self.repo_root / "backend" / ".env"
+        file_values = dotenv_values(env_file) if env_file.is_file() else {}
+
+        def config_value(name: str, default: str = "") -> str:
+            return (os.getenv(name) or file_values.get(name) or default).strip()
+
+        self.username = config_value("VISIONNEX_KAGGLE_USERNAME")
+        self.dataset_slug = config_value("VISIONNEX_KAGGLE_DATASET_SLUG")
+        self.kernel_slug = config_value("VISIONNEX_KAGGLE_KERNEL_SLUG")
+        self.chunk_size = max(1, int(config_value("VISIONNEX_KAGGLE_BATCH_SIZE", "10")))
+        self.accelerator = config_value("VISIONNEX_KAGGLE_ACCELERATOR", "NvidiaTeslaT4")
         if not all((self.username, self.dataset_slug, self.kernel_slug)):
+            missing = [
+                name for name, value in (
+                    ("VISIONNEX_KAGGLE_USERNAME", self.username),
+                    ("VISIONNEX_KAGGLE_DATASET_SLUG", self.dataset_slug),
+                    ("VISIONNEX_KAGGLE_KERNEL_SLUG", self.kernel_slug),
+                ) if not value
+            ]
             raise KaggleWorkerError(
-                "Configure VISIONNEX_KAGGLE_USERNAME, VISIONNEX_KAGGLE_DATASET_SLUG "
-                "and VISIONNEX_KAGGLE_KERNEL_SLUG on the API host."
+                f"Missing {', '.join(missing)}. Set them in {env_file} "
+                "or in the API process environment, then restart the API."
             )
         if "/" not in self.dataset_slug or "/" not in self.kernel_slug:
             raise KaggleWorkerError("Kaggle dataset and kernel slugs must be username/name.")
