@@ -243,3 +243,32 @@
 .dock-status>span i{background:#068246!important;box-shadow:0 0 0 4px rgba(6,130,70,.10)!important}
 .dock-status button{background:#171b19!important;border-color:#171b19!important;color:#ffffff!important}
 .dock-status button:hover{background:#f1973a!important;border-color:#f1973a!important;color:#171b19!important}
+
+
+/* Compact top dock */
+.top-dock{
+  min-height:58px!important;
+  height:58px!important;
+  padding:0 20px!important;
+  grid-template-columns:minmax(180px,1fr) auto minmax(180px,1fr)!important;
+  gap:16px!important;
+}
+.dock-mark{width:34px!important;height:34px!important}
+.dock-brand{gap:9px!important}
+.dock-brand b{font-size:15px!important}
+.dock-brand small{display:none!important}
+.dock-nav{padding:4px 6px!important;border-radius:9px!important}
+.dock-item{height:42px!important;min-width:78px!important;padding:4px 10px!important;gap:3px!important}
+.dock-status{gap:12px!important}
+.dock-status button{padding:8px 10px!important}
+.vx{grid-template-rows:58px minmax(0,1fr)!important}
+@media(max-width:1100px){
+  .top-dock{height:58px!important;min-height:58px!important;grid-template-columns:auto 1fr!important;padding:0 12px!important}
+  .vx{grid-template-rows:58px minmax(0,1fr)!important}
+  .dock-nav{grid-column:auto!important;grid-row:auto!important;justify-self:center!important}
+}
+@media(max-width:720px){
+  .top-dock{height:auto!important;min-height:58px!important;grid-template-columns:1fr auto!important;grid-template-rows:auto auto!important;padding:7px 10px!important}
+  .vx{grid-template-rows:auto minmax(0,1fr)!important}
+  .dock-nav{grid-column:1/3!important;grid-row:2!important}
+}
