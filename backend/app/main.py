@@ -1,0 +1,322 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+import shutil
+import sqlite3
+import threading
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import cv2
+from fastapi import BackgroundTasks, FastAPI, File, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from ultralytics import YOLO
+
+logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("visionnex")
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="VISIONNEX_", env_file=".env", extra="ignore")
+    model: str = "yolo11n.pt"
+    confidence: float = 0.35
+    iou: float = 0.50
+    frame_stride: int = 2
+    max_upload_mb: int = 500
+    storage_dir: str = "./data"
+    cors_origins: str = "http://localhost:5173"
+
+
+settings = Settings()
+ROOT = Path(settings.storage_dir).resolve()
+UPLOADS = ROOT / "uploads"
+ROOT.mkdir(parents=True, exist_ok=True)
+UPLOADS.mkdir(parents=True, exist_ok=True)
+DB_PATH = ROOT / "visionnex.sqlite3"
+
+app = FastAPI(
+    title="VISIONNEX API",
+    version="0.1.0",
+    description="Video ingestion and real YOLO + ByteTrack inference API. Outputs are research/demo results, not authenticated evidence.",
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[x.strip() for x in settings.cors_origins.split(",") if x.strip()],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+_jobs: dict[str, dict[str, Any]] = {}
+_jobs_lock = threading.Lock()
+_model: YOLO | None = None
+_model_lock = threading.Lock()
+
+
+def db() -> sqlite3.Connection:
+    con = sqlite3.connect(DB_PATH, timeout=30)
+    con.row_factory = sqlite3.Row
+    return con
+
+
+def init_db() -> None:
+    with db() as con:
+        con.execute("""
+        CREATE TABLE IF NOT EXISTS detections (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            job_id TEXT NOT NULL,
+            frame INTEGER NOT NULL,
+            timestamp_sec REAL NOT NULL,
+            track_id INTEGER,
+            class_id INTEGER NOT NULL,
+            class_name TEXT NOT NULL,
+            confidence REAL NOT NULL,
+            x1 REAL NOT NULL, y1 REAL NOT NULL, x2 REAL NOT NULL, y2 REAL NOT NULL
+        )
+        """)
+        con.execute("CREATE INDEX IF NOT EXISTS idx_detections_job ON detections(job_id, frame)")
+        con.execute("""
+        CREATE TABLE IF NOT EXISTS jobs (
+            id TEXT PRIMARY KEY,
+            filename TEXT NOT NULL,
+            status TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            completed_at TEXT,
+            total_frames INTEGER DEFAULT 0,
+            processed_frames INTEGER DEFAULT 0,
+            detection_count INTEGER DEFAULT 0,
+            error TEXT
+        )
+        """)
+
+
+@app.on_event("startup")
+def startup() -> None:
+    init_db()
+
+
+def update_job(job_id: str, **values: Any) -> None:
+    with _jobs_lock:
+        if job_id in _jobs:
+            _jobs[job_id].update(values)
+
+
+def get_model() -> YOLO:
+    global _model
+    with _model_lock:
+        if _model is None:
+            log.info("Loading detector weights: %s", settings.model)
+            _model = YOLO(settings.model)
+        return _model
+
+
+def persist_job(job: dict[str, Any]) -> None:
+    with db() as con:
+        con.execute("""
+        INSERT OR REPLACE INTO jobs
+        (id, filename, status, created_at, completed_at, total_frames, processed_frames, detection_count, error)
+        VALUES (:id, :filename, :status, :created_at, :completed_at, :total_frames, :processed_frames, :detection_count, :error)
+        """, job)
+
+
+def run_inference(job_id: str, video_path: str) -> None:
+    cap = cv2.VideoCapture(video_path)
+    if not cap.isOpened():
+        update_job(job_id, status="failed", error="OpenCV could not open this video.", completed_at=datetime.now(timezone.utc).isoformat())
+        persist_job(_jobs[job_id])
+        return
+
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    fps = float(cap.get(cv2.CAP_PROP_FPS) or 0)
+    fps = fps if fps > 0 else 25.0
+    update_job(job_id, status="processing", total_frames=total)
+    persist_job(_jobs[job_id])
+    model = get_model()
+    frame_index = 0
+    processed = 0
+    total_detections = 0
+    batch: list[tuple[Any, ...]] = []
+
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                break
+            current = frame_index
+            frame_index += 1
+            if current % max(1, settings.frame_stride) != 0:
+                continue
+
+            result = model.track(
+                frame,
+                persist=True,
+                tracker="bytetrack.yaml",
+                conf=settings.confidence,
+                iou=settings.iou,
+                verbose=False,
+            )[0]
+            processed += 1
+            boxes = result.boxes
+            if boxes is not None and len(boxes):
+                xyxy = boxes.xyxy.cpu().tolist()
+                confs = boxes.conf.cpu().tolist()
+                classes = boxes.cls.int().cpu().tolist()
+                ids = boxes.id.int().cpu().tolist() if boxes.id is not None else [None] * len(xyxy)
+                for box, score, cls_id, track_id in zip(xyxy, confs, classes, ids):
+                    x1, y1, x2, y2 = [float(v) for v in box]
+                    label = str(result.names.get(int(cls_id), cls_id))
+                    batch.append((job_id, current, current / fps, track_id, int(cls_id), label, float(score), x1, y1, x2, y2))
+                    total_detections += 1
+
+            if len(batch) >= 500:
+                with db() as con:
+                    con.executemany("""
+                    INSERT INTO detections
+                    (job_id, frame, timestamp_sec, track_id, class_id, class_name, confidence, x1, y1, x2, y2)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, batch)
+                batch.clear()
+
+            if processed % 5 == 0:
+                update_job(job_id, processed_frames=frame_index, detection_count=total_detections)
+                persist_job(_jobs[job_id])
+
+        if batch:
+            with db() as con:
+                con.executemany("""
+                INSERT INTO detections
+                (job_id, frame, timestamp_sec, track_id, class_id, class_name, confidence, x1, y1, x2, y2)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, batch)
+
+        update_job(
+            job_id,
+            status="completed",
+            processed_frames=frame_index,
+            detection_count=total_detections,
+            completed_at=datetime.now(timezone.utc).isoformat(),
+        )
+        persist_job(_jobs[job_id])
+    except Exception as exc:
+        log.exception("Inference failed for job %s", job_id)
+        update_job(job_id, status="failed", error=str(exc), completed_at=datetime.now(timezone.utc).isoformat())
+        persist_job(_jobs[job_id])
+    finally:
+        cap.release()
+
+
+@app.get("/")
+def root() -> dict[str, str]:
+    return {"name": "VISIONNEX API", "docs": "/docs", "health": "/health"}
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok", "service": "visionnex-api"}
+
+
+@app.get("/api/v1/models")
+def models() -> dict[str, Any]:
+    return {
+        "detector": settings.model,
+        "tracker": "ByteTrack (Ultralytics)",
+        "confidence": settings.confidence,
+        "iou": settings.iou,
+        "frame_stride": settings.frame_stride,
+        "loaded": _model is not None,
+    }
+
+
+@app.post("/api/v1/videos", status_code=202)
+async def upload_video(background: BackgroundTasks, file: UploadFile = File(...)) -> dict[str, Any]:
+    allowed = {".mp4", ".avi", ".mov", ".mkv", ".m4v"}
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in allowed:
+        raise HTTPException(415, "Unsupported video format. Use mp4, avi, mov, mkv or m4v.")
+
+    job_id = str(uuid.uuid4())
+    destination = UPLOADS / f"{job_id}{suffix}"
+    size = 0
+    try:
+        with destination.open("wb") as out:
+            while chunk := await file.read(1024 * 1024):
+                size += len(chunk)
+                if size > settings.max_upload_mb * 1024 * 1024:
+                    out.close()
+                    destination.unlink(missing_ok=True)
+                    raise HTTPException(413, f"Video exceeds {settings.max_upload_mb} MB limit.")
+                out.write(chunk)
+    finally:
+        await file.close()
+
+    job = {
+        "id": job_id,
+        "filename": Path(file.filename or destination.name).name,
+        "status": "queued",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "completed_at": None,
+        "total_frames": 0,
+        "processed_frames": 0,
+        "detection_count": 0,
+        "error": None,
+        "video_path": str(destination),
+    }
+    with _jobs_lock:
+        _jobs[job_id] = job
+    persist_job(job)
+    background.add_task(run_inference, job_id, str(destination))
+    return {"job_id": job_id, "status": "queued", "message": "Video accepted for YOLO + ByteTrack processing."}
+
+
+@app.get("/api/v1/jobs/{job_id}")
+def job_status(job_id: str) -> dict[str, Any]:
+    with _jobs_lock:
+        job = _jobs.get(job_id)
+    if job is None:
+        with db() as con:
+            row = con.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Job not found.")
+        job = dict(row)
+    return {k: v for k, v in job.items() if k != "video_path"}
+
+
+@app.get("/api/v1/jobs/{job_id}/detections")
+def job_detections(job_id: str, limit: int = 500, offset: int = 0) -> dict[str, Any]:
+    if limit < 1 or limit > 5000 or offset < 0:
+        raise HTTPException(422, "limit must be 1-5000 and offset must be non-negative.")
+    with db() as con:
+        exists = con.execute("SELECT 1 FROM jobs WHERE id=?", (job_id,)).fetchone()
+        if not exists:
+            raise HTTPException(404, "Job not found.")
+        rows = con.execute("""
+        SELECT frame, timestamp_sec, track_id, class_id, class_name, confidence, x1, y1, x2, y2
+        FROM detections WHERE job_id=? ORDER BY frame, id LIMIT ? OFFSET ?
+        """, (job_id, limit, offset)).fetchall()
+        total = con.execute("SELECT COUNT(*) FROM detections WHERE job_id=?", (job_id,)).fetchone()[0]
+    return {"job_id": job_id, "total": total, "limit": limit, "offset": offset, "items": [dict(r) for r in rows]}
+
+
+@app.websocket("/ws/jobs/{job_id}")
+async def job_updates(websocket: WebSocket, job_id: str) -> None:
+    await websocket.accept()
+    try:
+        while True:
+            with _jobs_lock:
+                job = _jobs.get(job_id)
+            if job is None:
+                await websocket.send_json({"error": "Job not found"})
+                return
+            await websocket.send_json({k: v for k, v in job.items() if k != "video_path"})
+            if job["status"] in {"completed", "failed"}:
+                return
+            await asyncio.sleep(1)
+    except WebSocketDisconnect:
+        return
