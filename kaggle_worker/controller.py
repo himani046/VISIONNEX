@@ -121,7 +121,7 @@ class KaggleBatchController:
         metadata_path = kernel_dir / "kernel-metadata.json"
         metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
         metadata["id"] = self.kernel_slug
-        metadata["title"] = f"VISIONNEX GPU batch {batch_id[:8]} chunk {chunk_index}"
+        metadata["title"] = "VISIONNEX Batch Worker"
         metadata["dataset_sources"] = [self.dataset_slug]
         metadata["enable_gpu"] = True
         metadata["enable_internet"] = True
