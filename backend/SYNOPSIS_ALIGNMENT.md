@@ -1,10 +1,8 @@
 # VISIONNEX Backend — Synopsis-Aligned Implementation
 
-VISIONNEX is a unified AI framework for **cross-camera tracking, event intelligence and evidence retrieval**. This backend is being built in staged, testable milestones against the approved project synopsis. It is not intended to stop at single-video vehicle detection.
+VISIONNEX is a unified AI framework for cross-camera tracking, event intelligence and evidence retrieval. This backend is built in staged, testable milestones against the approved project synopsis.
 
 ## Synopsis-to-implementation contract
-
-The authoritative project scope is:
 
 1. Camera registration and geo-tagging.
 2. Authorized video collection and processing.
@@ -15,115 +13,84 @@ The authoritative project scope is:
 7. Intelligent video search.
 8. Evidence retrieval with timestamp, camera location and detected-object details.
 
-The five stated objectives are the acceptance criteria: centralized geo-tagged cameras; real-time traffic and crowd analysis; cross-camera association; camera/time/object search; and alerts plus incident evidence on a centralized police dashboard.
-
 ## Current implementation status
 
-| Capability | Status | What exists / what remains |
+| Capability | Status | Evidence / remaining work |
 |---|---|---|
-| Video ingestion | Prototype | Upload of authorized recorded video |
-| Detection | Prototype | YOLO inference; current default model is general-purpose |
-| Within-camera tracking | Prototype | ByteTrack IDs local to a processing job |
-| Camera registry + geo-tagging | Not implemented | Camera IDs, coordinates, metadata and camera-to-video association |
-| Traffic intelligence | Partial | Detection/tracks exist; flow, occupancy and congestion analytics remain |
-| Crowd intelligence | Not implemented | Person counting, density, movement and calibrated anomaly rules |
-| Cross-camera Re-ID | Not implemented | Appearance embeddings plus temporal/geospatial candidate association |
+| Video ingestion | Prototype implemented | Authorized recorded-video upload, validation, job status and progress |
+| Vehicle detection | Experiment validated; backend integration committed | Native UVH-26 DAMO-YOLO-L .pth checkpoint and 14-class configuration |
+| Person detection | Experiment validated; backend integration committed | YOLO26x COCO Person class, confidence 0.30 |
+| Traffic-light object detection | Experiment validated; backend integration committed | YOLO26x COCO Traffic Light class, confidence 0.25; no signal-state recognition |
+| Vehicle duplicate suppression | Experiment validated | Class-agnostic torchvision NMS, IoU 0.85 |
+| Within-video tracking | Experiment validated; backend integration committed | Independent ByteTrack streams for vehicle and person; IDs local to a video job |
+| Track label stabilization | Offline analysis implemented | Majority class per (object_type, track_id); vehicle Track 113 manually verified as Three-wheeler |
+| Operational vehicle categories | Offline analysis implemented | Eight consolidated categories; original and stable class fields retained |
+| Camera registry + geo-tagging | Not implemented | Stable camera IDs, coordinates, metadata and camera-to-video association |
+| Traffic intelligence | Partial | Detection/tracks exist; flow, occupancy, counting lines and congestion analytics remain |
+| Crowd intelligence | Not implemented | Person density, movement and calibrated anomaly rules |
+| Cross-camera Re-ID | Not implemented | Appearance embeddings plus temporal/geospatial candidate association and evaluation |
 | ANPR | Not implemented | Indian plate detection, OCR and confidence handling |
-| Event intelligence | Not implemented | Event rules, severity, alert lifecycle and linked evidence |
-| Intelligent search | Not implemented | Filters by camera, time, object, vehicle and event; optional visual similarity |
+| Event intelligence | Not implemented | Explainable event rules, severity, alert lifecycle and linked evidence |
+| Intelligent search | Not implemented | Filters by camera, time, object, vehicle and event |
 | Evidence retrieval | Not implemented | Clip extraction, metadata, access audit and integrity manifest |
-| Central dashboard integration | Partial | REST/WebSocket job progress only; synopsis workflows are not complete |
+| Central dashboard integration | Partial | REST/WebSocket job progress only; synopsis workflows remain |
 
-Do not describe a capability as implemented until its code, API, tests and end-to-end workflow exist. Do not represent a local ByteTrack ID as a cross-camera identity. Re-ID outputs must be treated as candidate associations with confidence, not definitive identity claims.
+Do not describe a capability as implemented until its code, API, tests and end-to-end workflow exist. Do not represent a local ByteTrack ID as a cross-camera identity.
 
 ## Required architecture
 
-```text
-Camera Registry + Geo-tagging
-            |
-Authorized Video Ingestion (camera_id, timestamp, source)
-            |
-OpenCV / FFmpeg Processing
-            |
-YOLO Detection + ByteTrack (camera-local tracks)
-            |
-   +--------+----------+----------------+
-   |                   |                |
-Traffic analytics  Crowd analytics  Cross-camera association
-   |                   |             Re-ID + time + geography
-   +-------------------+----------------+
-                       |
-                Event Intelligence
-                       |
-        Search Index + Evidence Retrieval
-                       |
-          Centralized Police Dashboard
-```
+Camera Registry + Geo-tagging → Authorized Video Ingestion → OpenCV/FFmpeg → UVH-26 DAMO vehicle detection + YOLO26x person/signal detection → camera-local ByteTrack → Traffic and Crowd Analytics → Cross-camera Re-ID → Event Intelligence → Search and Evidence Retrieval → Centralized Dashboard.
 
-ANPR/OCR is an additional vehicle intelligence signal and searchable attribute. It must not be treated as a replacement for appearance/time/location association. PostgreSQL/PostGIS is the intended spatial production data layer; FAISS or pgvector can support visual similarity search. SQLite is only a local prototype store.
+ANPR/OCR is an additional vehicle intelligence signal. PostgreSQL/PostGIS is the intended spatial data layer; FAISS or pgvector can support visual similarity search. SQLite is currently prototype-only.
 
 ## Implementation order and acceptance gates
 
 ### Milestone 1 — Ingestion and camera foundation
-- Camera registry: stable camera ID, display name, latitude/longitude, location description, metadata and status.
-- Every video job must reference a registered camera or explicitly be marked as an unregistered test source.
-- Persist source timestamp, frame timestamp and camera ID with every observation.
-- Validate upload size, file type and decodability; retain authorized-source provenance.
+- Camera registry: stable camera ID, name, latitude/longitude, location, metadata and status.
+- Associate every video job with a registered camera or mark it as an unregistered test source.
+- Persist camera ID, source timestamp and frame timestamp with each observation.
 - Acceptance: create/list/update camera; upload a clip against a camera; retrieve observations with camera and timestamps.
 
 ### Milestone 2 — Detection, tracking and traffic/crowd analytics
-- Configure relevant person and vehicle classes; document class mapping per detector.
-- Keep ByteTrack IDs camera/job-local.
-- Traffic: virtual counting lines/regions, counts, flow, occupancy and congestion thresholds.
-- Crowd: person counts, density estimates and movement summaries; camera calibration/ROI required for meaningful density.
-- Acceptance: repeatable per-camera metrics on held-out clips with documented precision/recall and event false-positive rates.
+- Preserve the notebook-validated hybrid detector and independent ByteTrack settings.
+- Add virtual counting lines/regions, traffic flow, occupancy and congestion thresholds.
+- Add crowd counts, density and movement summaries; density requires calibration/ROI.
+- Acceptance: held-out per-camera evaluation with documented detection, tracking and event metrics.
 
 ### Milestone 3 — Cross-camera association
-- Train/evaluate a vehicle Re-ID embedding model; add person Re-ID only if supported by scope/data and privacy review.
-- Candidate matching must use appearance similarity, elapsed time, camera topology/geographic plausibility and optional ANPR agreement.
-- Persist candidate score, evidence factors, model version and decision state (accepted/rejected/review).
-- Acceptance: evaluate on identity-labelled multi-camera sequences using Rank-1/mAP, IDF1/HOTA where applicable, false association rate and ablations. Never claim Indian-domain performance without an Indian identity-labelled test set.
+- Evaluate vehicle Re-ID embeddings on identity-labelled multi-camera sequences.
+- Match candidates using appearance, elapsed time, camera topology/geography and optional ANPR agreement.
+- Persist candidate score, factors, model version and review state. Never present a candidate as certain identity.
+- Acceptance: Rank-1/mAP, IDF1/HOTA where applicable and false association rate.
 
 ### Milestone 4 — Event intelligence and alerts
-- Start with explainable, configurable rules over detections/trajectories: congestion, configured traffic events, crowd-density threshold and selected incident cues.
-- Do not claim accident or suspicious-activity recognition from a generic detector. Such classes need event-labelled data and separate validation.
-- Alerts must carry event type, severity, camera, location, timestamps, related tracks and evidence references.
-- Acceptance: event-level precision, recall, F1 and false alerts per camera-hour on a held-out evaluation set.
+- Begin with explainable rules over detections/trajectories: congestion and configured incident cues.
+- Do not claim accident or suspicious-activity recognition without event-labelled data and validation.
+- Alerts carry event type, severity, camera, location, timestamps, tracks and evidence references.
+- Acceptance: event precision/recall/F1 and false alerts per camera-hour.
 
-### Milestone 5 — Intelligent search and evidence retrieval
-- Structured search by camera, time range, object class, track/candidate identity, vehicle/plate and event.
-- Optional vector similarity search using FAISS/pgvector after embedding quality is validated.
-- Extract relevant clips with pre/post-event context, timestamps, camera metadata and integrity hashes.
-- Add role-based authorization and audit logs before presenting evidence as investigation material.
+### Milestone 5 — Search and evidence retrieval
+- Structured search by camera, time, object, track/candidate and event.
+- Optional vector similarity search only after embedding validation.
+- Extract context clips with timestamps, camera metadata and integrity hashes; add access audit.
 - Acceptance: Precision@K, Recall@K, retrieval latency, clip correctness and integrity verification.
 
-### Milestone 6 — Dashboard integration and deployment
-- Integrate camera map, camera detail, analytics, cross-camera movement history, alerts, search and evidence review.
-- Replace local SQLite with PostgreSQL/PostGIS for multi-camera deployment.
-- Move long-running inference to a worker/queue architecture; BackgroundTasks is prototype-only.
+### Milestone 6 — Dashboard and deployment
+- Integrate camera map, analytics, movement history, alerts, search and evidence review.
+- Replace SQLite with PostgreSQL/PostGIS and BackgroundTasks with a worker/queue architecture.
 - Add authentication, authorization, retention controls, observability and deployment tests.
-
-## Dataset policy
-
-Use Indian data for primary domain adaptation and Indian held-out evaluation. Use international identity benchmarks only for complementary training/comparison. Dataset choice and its limitation must be documented in `training/README.md`. Do not mix identity IDs across datasets or leak cameras/sequences across train and test splits.
 
 ## Evaluation policy
 
-Metrics are module-specific; a detector mAP score does not validate the full VISIONNEX system.
-
-- Detection: precision, recall, mAP50, mAP50–95, inference latency.
-- Tracking: IDF1, HOTA, MOTA, ID switches.
+- Detection: precision, recall, mAP50, mAP50–95 and latency.
+- Tracking: IDF1, HOTA, MOTA, ID switches and fragmentation.
 - Re-ID: Rank-1/Rank-k, mAP and false association rate.
-- Traffic/crowd: count error, density error where calibrated, event precision/recall/F1 and false alerts per camera-hour.
-- Search: Precision@K, Recall@K and retrieval latency.
-- System: throughput/FPS, end-to-end latency, CPU/GPU use and concurrent camera capacity.
+- Traffic/crowd: count error, calibrated density error, event precision/recall/F1 and false alerts per camera-hour.
+- Search: Precision@K, Recall@K and latency.
+- System: throughput, end-to-end latency, resource use and concurrent camera capacity.
 
-All reported results must identify dataset/version, split, hardware, model version and configuration. Proposed metrics or targets are not completed results.
+Notebook results describe one 2,936-frame test clip and are not general accuracy claims. Every reported result must name dataset/version, split, hardware, model and configuration.
 
-## Development safety and data governance
+## Dataset and safety policy
 
-Process only authorized video. Minimize retention of personally identifiable data, restrict access to plate/person data, log evidence access, and define retention/deletion rules before real-world deployment. This research prototype is not a certified evidentiary system.
-
-## Current prototype endpoints
-
-See the endpoint list below. These currently cover health, model configuration, single-video upload, job status, frame detections and job progress. They do not yet implement the full synopsis.
+Use Indian data for primary domain adaptation and Indian held-out evaluation. Do not mix identity IDs across datasets or leak cameras/sequences across train/test splits. Process only authorized video, minimize retention of personally identifiable data, restrict access to plate/person data, log evidence access, and define retention/deletion rules before deployment. This research prototype is not a certified evidentiary system.
