@@ -354,6 +354,21 @@ def job_detections(job_id: str, limit: int = 500, offset: int = 0) -> dict[str, 
     return {"job_id": job_id, "total": total, "limit": limit, "offset": offset, "items": [dict(r) for r in rows]}
 
 
+@app.get("/api/v1/jobs")
+def list_jobs(limit: int = 50) -> dict[str, Any]:
+    """Return recent persisted processing jobs for the dashboard."""
+    if limit < 1 or limit > 200:
+        raise HTTPException(422, "limit must be between 1 and 200.")
+    with db() as con:
+        rows = con.execute(
+            """SELECT id, filename, status, created_at, completed_at,
+                      total_frames, processed_frames, detection_count, error
+               FROM jobs ORDER BY created_at DESC LIMIT ?""",
+            (limit,),
+        ).fetchall()
+    return {"total": len(rows), "items": [dict(row) for row in rows]}
+
+
 @app.websocket("/ws/jobs/{job_id}")
 async def job_updates(websocket: WebSocket, job_id: str) -> None:
     await websocket.accept()
