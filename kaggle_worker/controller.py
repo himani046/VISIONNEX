@@ -91,7 +91,13 @@ class KaggleBatchController:
 
     def submit_chunk(self, batch_id: str, chunk_index: int, videos: list[dict], progress: Callable[[dict], None] | None = None) -> Path:
         stage = self._stage_chunk(batch_id, chunk_index, videos)
-        self._cli("datasets", "version", "-p", str(stage), "-m", f"VISIONNEX {batch_id} chunk {chunk_index}", "--dir-mode", "zip")
+        try:
+            self._cli("datasets", "create", "-p", str(stage), "--dir-mode", "zip")
+        except KaggleWorkerError as exc:
+            # An existing dataset is updated with a new version for each chunk.
+            if "already exists" not in str(exc).lower() and "409" not in str(exc):
+                raise
+            self._cli("datasets", "version", "-p", str(stage), "-m", f"VISIONNEX {batch_id} chunk {chunk_index}", "--dir-mode", "zip")
         kernel_dir = self.repo_root / "kaggle_worker" / "kernel"
         metadata_path = kernel_dir / "kernel-metadata.json"
         metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
@@ -100,9 +106,8 @@ class KaggleBatchController:
         metadata["dataset_sources"] = [self.dataset_slug]
         metadata["enable_gpu"] = True
         metadata["enable_internet"] = True
-        metadata["accelerator"] = self.accelerator
         metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
-        self._cli("kernels", "push", "-p", str(kernel_dir))
+        self._cli("kernels", "push", "-p", str(kernel_dir), "--accelerator", self.accelerator)
         deadline = time.time() + 60 * 60 * 6
         while time.time() < deadline:
             output = self._cli("kernels", "status", self.kernel_slug)
