@@ -345,3 +345,39 @@
   border-color:#f1973a!important;
 }
 .dock-status kbd{border-color:#171b19!important}
+
+
+/* Complete the inversion across the centre navigation and archive control */
+.dock-nav{
+  background:#171b19!important;
+  border:1px solid #3a433d!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06)!important;
+}
+.dock-item{
+  color:#e9eeea!important;
+}
+.dock-item svg{color:inherit!important;stroke:currentColor!important}
+.dock-item:hover,.dock-item.active{
+  background:#ffffff!important;
+  color:#171b19!important;
+}
+.dock-item.active:after{background:#f1973a!important}
+.dock-status button{
+  background:#171b19!important;
+  color:#ffffff!important;
+  border:1px solid #ffffff!important;
+}
+.dock-status button svg{color:inherit!important;stroke:currentColor!important}
+.dock-status button kbd{
+  color:#ffffff!important;
+  border-color:rgba(255,255,255,.65)!important;
+}
+.dock-status button:hover{
+  background:#f1973a!important;
+  color:#171b19!important;
+  border-color:#f1973a!important;
+}
+.dock-status button:hover kbd{
+  color:#171b19!important;
+  border-color:#171b19!important;
+}
