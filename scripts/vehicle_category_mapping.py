@@ -1,6 +1,8 @@
 """Map UVH-26 vehicle classes into VISIONNEX operational categories."""
 
 import argparse
+from pathlib import Path
+
 import pandas as pd
 
 CATEGORY_MAP = {
@@ -21,7 +23,7 @@ CATEGORY_MAP = {
 }
 
 
-def map_categories(input_path, output_path):
+def map_categories(input_path, output_path, summary_output=None):
     df = pd.read_csv(input_path)
 
     required = {"object_type", "stable_class"}
@@ -51,6 +53,12 @@ def map_categories(input_path, output_path):
         .size()
         .reset_index(name="detection_records")
     )
+    if summary_output:
+        summary_path = Path(summary_output)
+        summary_path.parent.mkdir(parents=True, exist_ok=True)
+        summary.to_csv(summary_path, index=False)
+        print("Summary saved:", summary_path)
+
     print("Saved:", output_path)
     print(summary.to_string(index=False))
     return df
@@ -60,5 +68,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", required=True)
     parser.add_argument("--output", required=True)
+    parser.add_argument("--summary-output")
     args = parser.parse_args()
-    map_categories(args.input, args.output)
+    map_categories(args.input, args.output, args.summary_output)
