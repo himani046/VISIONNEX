@@ -71,10 +71,17 @@ class HybridDetector:
         values = list(names.values()) if isinstance(names, dict) else list(names)
         normalized = [str(x).strip().lower() for x in values]
         expected = [x.lower() for x in UVH26_CLASSES]
-        if len(normalized) != 14 or normalized != expected:
+        if len(values) != 14:
             raise ValueError(
-                "Vehicle engine class metadata does not match the official "
-                "UVH-26 14-class order. Refusing to silently mislabel vehicles. "
+                "Vehicle engine must expose exactly 14 outputs for UVH-26. "
+                f"Received {len(values)} classes: {values}"
+            )
+        # Some exported ONNX engines omit label strings and expose numeric
+        # names only. In that case, the export contract must preserve UVH-26
+        # index order; meaningful labels, when present, are checked strictly.
+        if normalized != [str(i) for i in range(14)] and normalized != expected:
+            raise ValueError(
+                "Vehicle engine class labels/order do not match UVH-26. "
                 f"Received: {values}"
             )
 
