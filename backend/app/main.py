@@ -16,6 +16,7 @@ from typing import Any
 
 import cv2
 from fastapi import BackgroundTasks, FastAPI, File, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.services.hybrid_detector import HybridDetector
@@ -393,6 +394,109 @@ def cancel_job(job_id: str) -> dict[str, Any]:
         snapshot = dict(job)
     persist_job(snapshot)
     return {"job_id": job_id, "status": snapshot["status"], "message": "Cancellation requested. Processing will stop after the current inference step."}
+
+
+def _render_annotated_video(job_id: str) -> Path:
+    """Render the original uploaded video with persisted SQLite detections."""
+    with db() as con:
+        job = con.execute("SELECT filename, status FROM jobs WHERE id=?", (job_id,)).fetchone()
+        if job is None:
+            raise HTTPException(404, "Job not found.")
+        if job["status"] != "completed":
+            raise HTTPException(409, "Annotated video is available after processing completes.")
+        rows = con.execute("""
+            SELECT frame, track_id, object_type, class_name, confidence,
+                   x1, y1, x2, y2
+            FROM detections WHERE job_id=? ORDER BY frame, id
+        """, (job_id,)).fetchall()
+
+    source_candidates = list(UPLOADS.glob(f"{job_id}.*"))
+    if not source_candidates:
+        raise HTTPException(404, "Original uploaded video was not found on this API host.")
+    source = source_candidates[0]
+    output_dir = ROOT / "rendered"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_path = output_dir / f"{job_id}_annotated.mp4"
+
+    cap = cv2.VideoCapture(str(source))
+    if not cap.isOpened():
+        raise HTTPException(500, "OpenCV could not reopen the original video.")
+    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
+    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
+    fps = float(cap.get(cv2.CAP_PROP_FPS) or 0) or 25.0
+    if width <= 0 or height <= 0:
+        cap.release()
+        raise HTTPException(500, "Original video has invalid dimensions.")
+
+    by_frame: dict[int, list[Any]] = {}
+    for row in rows:
+        by_frame.setdefault(int(row["frame"]), []).append(row)
+
+    temporary_path = output_path.with_name(output_path.stem + ".tmp.mp4")
+    writer = cv2.VideoWriter(
+        str(temporary_path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (width, height)
+    )
+    if not writer.isOpened():
+        cap.release()
+        raise HTTPException(500, "Could not initialize MP4 video writer.")
+
+    frame_index = 0
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                break
+            for detection in by_frame.get(frame_index, []):
+                kind = str(detection["object_type"])
+                color = (40, 190, 90) if kind == "vehicle" else ((30, 150, 255) if kind == "person" else (0, 210, 255))
+                x1, y1, x2, y2 = (int(round(detection[k])) for k in ("x1", "y1", "x2", "y2"))
+                x1, x2 = max(0, min(width - 1, x1)), max(0, min(width - 1, x2))
+                y1, y2 = max(0, min(height - 1, y1)), max(0, min(height - 1, y2))
+                cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
+                track = detection["track_id"]
+                track_text = f" ID {track}" if track is not None else ""
+                label = f"{detection['class_name']}{track_text} {float(detection['confidence']):.2f}"
+                font = cv2.FONT_HERSHEY_SIMPLEX
+                scale, thickness = 0.55, 2
+                (tw, th), baseline = cv2.getTextSize(label, font, scale, thickness)
+                top = max(0, y1 - th - baseline - 6)
+                cv2.rectangle(frame, (x1, top), (min(width - 1, x1 + tw + 8), y1), color, -1)
+                cv2.putText(frame, label, (x1 + 4, max(th + 2, y1 - baseline - 3)),
+                            font, scale, (255, 255, 255), thickness, cv2.LINE_AA)
+            cv2.putText(frame, f"VISIONNEX  |  Frame {frame_index}", (18, 32),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.75, (255, 255, 255), 2, cv2.LINE_AA)
+            writer.write(frame)
+            frame_index += 1
+    finally:
+        cap.release()
+        writer.release()
+
+    if frame_index == 0 or not temporary_path.exists() or temporary_path.stat().st_size == 0:
+        temporary_path.unlink(missing_ok=True)
+        raise HTTPException(500, "Annotated video rendering produced no frames.")
+    temporary_path.replace(output_path)
+    return output_path
+
+
+@app.post("/api/v1/jobs/{job_id}/annotated-video")
+def create_annotated_video(job_id: str) -> dict[str, Any]:
+    output_path = ROOT / "rendered" / f"{job_id}_annotated.mp4"
+    if not output_path.exists():
+        output_path = _render_annotated_video(job_id)
+    return {
+        "job_id": job_id,
+        "filename": output_path.name,
+        "url": f"/api/v1/jobs/{job_id}/annotated-video",
+        "size_bytes": output_path.stat().st_size,
+    }
+
+
+@app.get("/api/v1/jobs/{job_id}/annotated-video")
+def get_annotated_video(job_id: str) -> FileResponse:
+    output_path = ROOT / "rendered" / f"{job_id}_annotated.mp4"
+    if not output_path.exists():
+        raise HTTPException(404, "Annotated video has not been generated yet.")
+    return FileResponse(output_path, media_type="video/mp4", filename=output_path.name)
 
 
 @app.get("/api/v1/jobs/{job_id}/detections")
