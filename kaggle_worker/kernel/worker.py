@@ -47,6 +47,7 @@ def main() -> None:
 
     repo = WORK_ROOT / "VISIONNEX"
     run(["git", "clone", "--depth", "1", "https://github.com/himani046/VISIONNEX.git", str(repo)])
+    sys.path.insert(0, str(repo / "backend"))
     run(["pip", "install", "-q", "-r", "backend/requirements.txt"], cwd=repo)
     run(["pip", "install", "-q", "-r", "third_party/DAMO-YOLO/requirements.txt"], cwd=repo)
 
