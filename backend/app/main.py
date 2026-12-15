@@ -19,6 +19,7 @@ from fastapi import BackgroundTasks, FastAPI, File, HTTPException, UploadFile, W
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from ultralytics import YOLO
+from app.services.hybrid_detector import HybridDetector
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("visionnex")
@@ -26,8 +27,11 @@ log = logging.getLogger("visionnex")
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="VISIONNEX_", env_file=".env", extra="ignore")
-    model: str = "yolo11n.pt"
-    confidence: float = 0.35
+    vehicle_model: str = ""
+    people_model: str = "yolo26x.pt"
+    vehicle_confidence: float = 0.25
+    people_confidence: float = 0.30
+    signal_confidence: float = 0.25
     iou: float = 0.50
     frame_stride: int = 2
     max_upload_mb: int = 500
@@ -57,7 +61,7 @@ app.add_middleware(
 
 _jobs: dict[str, dict[str, Any]] = {}
 _jobs_lock = threading.Lock()
-_model: YOLO | None = None
+_hybrid_detector: HybridDetector | None = None
 _model_lock = threading.Lock()
 _inference_lock = threading.Lock()
 
@@ -86,11 +90,16 @@ def init_db() -> None:
             timestamp_sec REAL NOT NULL,
             track_id INTEGER,
             class_id INTEGER NOT NULL,
+            object_type TEXT NOT NULL DEFAULT 'unknown',
             class_name TEXT NOT NULL,
             confidence REAL NOT NULL,
             x1 REAL NOT NULL, y1 REAL NOT NULL, x2 REAL NOT NULL, y2 REAL NOT NULL
         )
         """)
+        # Backward-compatible migration for databases created by earlier builds.
+        columns = {row["name"] for row in con.execute("PRAGMA table_info(detections)")}
+        if "object_type" not in columns:
+            con.execute("ALTER TABLE detections ADD COLUMN object_type TEXT NOT NULL DEFAULT 'unknown'")
         con.execute("CREATE INDEX IF NOT EXISTS idx_detections_job ON detections(job_id, frame)")
         con.execute("""
         CREATE TABLE IF NOT EXISTS jobs (
@@ -118,13 +127,21 @@ def update_job(job_id: str, **values: Any) -> None:
             _jobs[job_id].update(values)
 
 
-def get_model() -> YOLO:
-    global _model
+def get_hybrid_detector() -> HybridDetector:
+    global _hybrid_detector
     with _model_lock:
-        if _model is None:
-            log.info("Loading detector weights: %s", settings.model)
-            _model = YOLO(settings.model)
-        return _model
+        if _hybrid_detector is None:
+            log.info("Loading UVH-26 vehicle engine: %s", settings.vehicle_model)
+            log.info("Loading people/signal model: %s", settings.people_model)
+            _hybrid_detector = HybridDetector(
+                vehicle_model_path=settings.vehicle_model,
+                people_model_path=settings.people_model,
+                vehicle_conf=settings.vehicle_confidence,
+                people_conf=settings.people_confidence,
+                signal_conf=settings.signal_confidence,
+                iou=settings.iou,
+            )
+        return _hybrid_detector
 
 
 def persist_job(job: dict[str, Any]) -> None:
@@ -154,7 +171,7 @@ def _run_inference(job_id: str, video_path: str) -> None:
     batch: list[tuple[Any, ...]] = []
 
     try:
-        model = get_model()
+        detector = get_hybrid_detector()
         while True:
             ok, frame = cap.read()
             if not ok:
@@ -164,33 +181,24 @@ def _run_inference(job_id: str, video_path: str) -> None:
             if current % max(1, settings.frame_stride) != 0:
                 continue
 
-            result = model.track(
-                frame,
-                persist=True,
-                tracker="bytetrack.yaml",
-                conf=settings.confidence,
-                iou=settings.iou,
-                verbose=False,
-            )[0]
+            detections = detector.predict(frame)
             processed += 1
-            boxes = result.boxes
-            if boxes is not None and len(boxes):
-                xyxy = boxes.xyxy.cpu().tolist()
-                confs = boxes.conf.cpu().tolist()
-                classes = boxes.cls.int().cpu().tolist()
-                ids = boxes.id.int().cpu().tolist() if boxes.id is not None else [None] * len(xyxy)
-                for box, score, cls_id, track_id in zip(xyxy, confs, classes, ids):
-                    x1, y1, x2, y2 = [float(v) for v in box]
-                    label = str(result.names.get(int(cls_id), cls_id))
-                    batch.append((job_id, current, current / fps, track_id, int(cls_id), label, float(score), x1, y1, x2, y2))
-                    total_detections += 1
+            for detection in detections:
+                x1, y1, x2, y2 = detection.xyxy
+                batch.append((
+                    job_id, current, current / fps, detection.track_id,
+                    detection.class_id, detection.object_type,
+                    detection.class_name, detection.confidence,
+                    x1, y1, x2, y2,
+                ))
+                total_detections += 1
 
             if len(batch) >= 500:
                 with db() as con:
                     con.executemany("""
                     INSERT INTO detections
-                    (job_id, frame, timestamp_sec, track_id, class_id, class_name, confidence, x1, y1, x2, y2)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (job_id, frame, timestamp_sec, track_id, class_id, object_type, class_name, confidence, x1, y1, x2, y2)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, batch)
                 batch.clear()
 
@@ -241,12 +249,17 @@ def health() -> dict[str, str]:
 @app.get("/api/v1/models")
 def models() -> dict[str, Any]:
     return {
-        "detector": settings.model,
-        "tracker": "ByteTrack (Ultralytics)",
-        "confidence": settings.confidence,
+        "detectors": {
+            "vehicles": "UVH-26 DAMO-YOLO-L",
+            "people_and_signals": settings.people_model,
+        },
+        "tracker": "Independent ByteTrack streams (vehicles and people)",
+        "vehicle_confidence": settings.vehicle_confidence,
+        "people_confidence": settings.people_confidence,
+        "signal_confidence": settings.signal_confidence,
         "iou": settings.iou,
         "frame_stride": settings.frame_stride,
-        "loaded": _model is not None,
+        "loaded": _hybrid_detector is not None,
     }
 
 
@@ -313,7 +326,7 @@ def job_detections(job_id: str, limit: int = 500, offset: int = 0) -> dict[str, 
         if not exists:
             raise HTTPException(404, "Job not found.")
         rows = con.execute("""
-        SELECT frame, timestamp_sec, track_id, class_id, class_name, confidence, x1, y1, x2, y2
+        SELECT frame, timestamp_sec, track_id, class_id, object_type, class_name, confidence, x1, y1, x2, y2
         FROM detections WHERE job_id=? ORDER BY frame, id LIMIT ? OFFSET ?
         """, (job_id, limit, offset)).fetchall()
         total = con.execute("SELECT COUNT(*) FROM detections WHERE job_id=?", (job_id,)).fetchone()[0]
