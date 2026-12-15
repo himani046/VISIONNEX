@@ -17,7 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
 
 log = logging.getLogger("visionnex.kaggle")
 router = APIRouter(prefix="/api/v1/kaggle", tags=["Kaggle GPU batches"])
@@ -192,9 +192,14 @@ def run_kaggle_batch(batch_id: str, videos: list[dict], job_map: dict[str, str])
 
 
 @router.post("/batches", status_code=202)
-async def create_batch(background: BackgroundTasks, files: list[UploadFile] = File(...)) -> dict[str, Any]:
+async def create_batch(background: BackgroundTasks, files: list[UploadFile] = File(...), camera_id: str | None = Form(default=None)) -> dict[str, Any]:
     if not files:
         raise HTTPException(400, "Select at least one video.")
+    if camera_id:
+        with _db() as con:
+            camera = con.execute("SELECT id FROM cameras WHERE id=?", (camera_id,)).fetchone()
+        if camera is None:
+            raise HTTPException(404, "Selected camera was not found. Register it before uploading footage.")
     if len(files) > MAX_BATCH_FILES:
         raise HTTPException(413, f"Maximum batch size is {MAX_BATCH_FILES} videos.")
     batch_id = str(uuid.uuid4())
@@ -222,9 +227,9 @@ async def create_batch(background: BackgroundTasks, files: list[UploadFile] = Fi
             job_map[video_id] = job_id
             with _db() as con:
                 con.execute("""INSERT INTO jobs
-                (id,filename,status,created_at,completed_at,total_frames,processed_frames,detection_count,error,source_path)
-                VALUES (?,?,?, ?,NULL,0,0,0,NULL,?)""",
-                (job_id, filename, "queued", _now(), str(destination)))
+                (id,filename,status,created_at,completed_at,total_frames,processed_frames,detection_count,error,source_path,camera_id)
+                VALUES (?,?,?, ?,NULL,0,0,0,NULL,?,?)""",
+                (job_id, filename, "queued", _now(), str(destination), camera_id))
     except Exception:
         for upload in files:
             await upload.close()
