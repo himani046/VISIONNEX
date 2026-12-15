@@ -99,3 +99,16 @@ Then configure backend/.env from backend/.env.example. The API loads the native 
 - Cross-camera Re-ID, camera registration, traffic-signal state classification, event recognition, ANPR/OCR and evidence chain-of-custody are not implemented by this detector.
 
 Use only video you are authorized to process. This is a research prototype, not a certified surveillance or evidentiary system.
+
+
+### 8. Video rendering uses notebook post-processing
+
+The annotated-video renderer operates on the already persisted SQLite detections. It does not rerun either detector or ByteTrack.
+
+Before drawing boxes, it groups observations by (object_type, track_id), computes the majority raw class, and breaks ties by summed confidence. This keeps vehicle Track 113 separate from person Track 113. Vehicle labels are then mapped to the eight operational categories (for example, Sedan/Hatchback/SUV/MUV become Car). Raw per-frame class_name and confidence remain unchanged in SQLite for auditability.
+
+The notebook's manually inspected correction (vehicle Track 113 = Three-wheeler) is applied only when the uploaded source filename is exactly Indian Traffic CCTV.mp4. It never changes person Track 113 and is not applied to other filenames. Other tracks are marked automatic_majority; the special track is marked manually_verified. Class consistency is the fraction of observations on that track matching its majority class.
+
+The annotated-video POST endpoint always regenerates the MP4, preventing an older render with raw labels from being reused after this renderer update. The frontend's existing Generate Annotated Video action invokes that endpoint.
+
+This stabilization reduces frame-to-frame label flicker. It does not remove false-positive boxes (for example, road markings or drain grilles); those require a separately validated spatial/temporal false-positive filter and must not be silently hidden by changing the notebook's detector thresholds.
