@@ -303,3 +303,45 @@
  .dock-nav{grid-column:1/3!important;grid-row:2!important}
  .dock-item{height:32px!important;min-width:0!important}
 }
+
+
+/* Invert the compact top bar: charcoal shell, light navigation elements */
+.top-dock{
+  background:#171b19!important;
+  color:#f7f8f6!important;
+  border-bottom:1px solid #303833!important;
+  box-shadow:0 3px 14px rgba(0,0,0,.12)!important;
+}
+.dock-brand,.dock-brand b{color:#ffffff!important}
+.dock-mark{
+  background:#ffffff!important;
+  color:#171b19!important;
+  border:1px solid rgba(255,255,255,.18)!important;
+}
+.dock-nav{
+  background:#ffffff!important;
+  border:1px solid #e5e8e5!important;
+}
+.dock-item{color:#4e5751!important}
+.dock-item:hover,.dock-item.active{
+  background:#171b19!important;
+  color:#ffffff!important;
+}
+.dock-item.active:after{background:#f1973a!important}
+.dock-status{color:#e4e9e5!important}
+.dock-status time{color:#ffffff!important}
+.dock-status>span i{
+  background:#068246!important;
+  box-shadow:0 0 0 4px rgba(6,130,70,.2)!important;
+}
+.dock-status button{
+  background:#ffffff!important;
+  color:#171b19!important;
+  border-color:#ffffff!important;
+}
+.dock-status button:hover{
+  background:#f1973a!important;
+  color:#171b19!important;
+  border-color:#f1973a!important;
+}
+.dock-status kbd{border-color:#171b19!important}
