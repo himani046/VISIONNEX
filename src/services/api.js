@@ -38,5 +38,7 @@ export const api = {
   job: (id) => request(`/api/v1/jobs/${encodeURIComponent(id)}`),
   cancelJob: (id) => request(`/api/v1/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
   detections: (id, limit = 500) => request(`/api/v1/jobs/${encodeURIComponent(id)}/detections?limit=${limit}`),
+  createAnnotatedVideo: (id) => request(`/api/v1/jobs/${encodeURIComponent(id)}/annotated-video`, { method: 'POST' }),
+  annotatedVideoUrl: (id) => `${API_BASE}/api/v1/jobs/${encodeURIComponent(id)}/annotated-video`,
   search: (params) => request(`/api/v1/search?${new URLSearchParams(params)}`),
 };
