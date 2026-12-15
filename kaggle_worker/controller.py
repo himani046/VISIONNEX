@@ -317,12 +317,14 @@ class KaggleBatchController:
         deadline = time.time() + 60 * 60 * 6
         while time.time() < deadline:
             output = self._cli("kernels", "status", self.kernel_slug)
-            lowered = output.lower()
+            # Kaggle CLI reports enum-like values such as KernelWorkerStatus.RUNNING.
+            # Compare the terminal token rather than substrings (INCOMPLETE is not success).
+            status_token = output.strip().splitlines()[-1].rsplit(".", 1)[-1].strip().upper()
             if progress:
                 progress({"batch_id": batch_id, "chunk_index": chunk_index, "kaggle_status": output})
-            if any(word in lowered for word in ("complete", "completed", "success")):
+            if status_token in {"COMPLETE", "COMPLETED", "SUCCESS", "SUCCEEDED"}:
                 break
-            if "cancel" in lowered:
+            if "CANCEL" in status_token:
                 # A user may cancel a Kaggle session after the worker has already
                 # written its results. Do not discard potentially complete output:
                 # download it and let the backend validate required files and the
@@ -333,7 +335,7 @@ class KaggleBatchController:
                     flush=True,
                 )
                 break
-            if any(word in lowered for word in ("error", "failed")):
+            if status_token in {"ERROR", "FAILED", "FAILURE"}:
                 raise KaggleWorkerError(f"Kaggle kernel did not complete: {output}")
             time.sleep(30)
         else:
