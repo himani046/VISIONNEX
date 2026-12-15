@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.services.hybrid_detector import HybridDetector
+from app.services.track_postprocessing import build_track_labels
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("visionnex")
@@ -428,9 +429,20 @@ def _render_annotated_video(job_id: str) -> Path:
         cap.release()
         raise HTTPException(500, "Original video has invalid dimensions.")
 
+    # Apply the exact notebook post-processing to persisted rows only.
+    # This does not rerun DAMO-YOLO, YOLO26x, or ByteTrack.
+    track_labels = build_track_labels(rows, str(job["filename"]))
     by_frame: dict[int, list[Any]] = {}
     for row in rows:
-        by_frame.setdefault(int(row["frame"]), []).append(row)
+        detection = dict(row)
+        track_id = detection["track_id"]
+        key = (str(detection["object_type"]), int(track_id)) if track_id is not None else None
+        stable = track_labels.get(key, {}) if key is not None else {}
+        detection["stable_class"] = stable.get("stable_class", detection["class_name"])
+        detection["display_class"] = stable.get("display_class", detection["class_name"])
+        detection["class_consistency"] = stable.get("class_consistency", 1.0)
+        detection["verification_status"] = stable.get("verification_status", "untracked")
+        by_frame.setdefault(int(detection["frame"]), []).append(detection)
 
     temporary_path = output_path.with_name(output_path.stem + ".tmp.mp4")
     writer = cv2.VideoWriter(
@@ -455,7 +467,7 @@ def _render_annotated_video(job_id: str) -> Path:
                 cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
                 track = detection["track_id"]
                 track_text = f" ID {track}" if track is not None else ""
-                label = f"{detection['class_name']}{track_text} {float(detection['confidence']):.2f}"
+                label = f"{detection['display_class']}{track_text} {float(detection['confidence']):.2f}"
                 font = cv2.FONT_HERSHEY_SIMPLEX
                 scale, thickness = 0.55, 2
                 (tw, th), baseline = cv2.getTextSize(label, font, scale, thickness)
@@ -480,9 +492,9 @@ def _render_annotated_video(job_id: str) -> Path:
 
 @app.post("/api/v1/jobs/{job_id}/annotated-video")
 def create_annotated_video(job_id: str) -> dict[str, Any]:
-    output_path = ROOT / "rendered" / f"{job_id}_annotated.mp4"
-    if not output_path.exists():
-        output_path = _render_annotated_video(job_id)
+    # Always rebuild so an older raw-label render is never served after
+    # deploying the stabilized-label renderer.
+    output_path = _render_annotated_video(job_id)
     return {
         "job_id": job_id,
         "filename": output_path.name,
