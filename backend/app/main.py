@@ -210,8 +210,8 @@ def _run_inference(job_id: str, video_path: str) -> None:
             with db() as con:
                 con.executemany("""
                 INSERT INTO detections
-                (job_id, frame, timestamp_sec, track_id, class_id, class_name, confidence, x1, y1, x2, y2)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (job_id, frame, timestamp_sec, track_id, class_id, object_type, class_name, confidence, x1, y1, x2, y2)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, batch)
 
         update_job(
