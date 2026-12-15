@@ -19,7 +19,6 @@ from fastapi import BackgroundTasks, FastAPI, File, HTTPException, UploadFile, W
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.services.hybrid_detector import HybridDetector
-from app.demo_api import router as demo_router
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("visionnex")
@@ -51,6 +50,10 @@ UPLOADS = ROOT / "uploads"
 ROOT.mkdir(parents=True, exist_ok=True)
 UPLOADS.mkdir(parents=True, exist_ok=True)
 DB_PATH = ROOT / "visionnex.sqlite3"
+
+# Keep the demo router on the exact same configured SQLite database, including .env overrides.
+os.environ["VISIONNEX_STORAGE_DIR"] = str(ROOT)
+from app.demo_api import router as demo_router  # noqa: E402
 
 app = FastAPI(
     title="VISIONNEX API",
