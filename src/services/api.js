@@ -28,6 +28,12 @@ export const api = {
     data.append('file', file);
     return request('/api/v1/videos', { method: 'POST', body: data });
   },
+  uploadKaggleBatch: (files) => {
+    const data = new FormData();
+    Array.from(files).forEach((file) => data.append('files', file));
+    return request('/api/v1/kaggle/batches', { method: 'POST', body: data });
+  },
+  kaggleBatch: (id) => request(`/api/v1/kaggle/batches/${encodeURIComponent(id)}`),
   jobs: (limit = 50) => request(`/api/v1/jobs?limit=${limit}`),
   job: (id) => request(`/api/v1/jobs/${encodeURIComponent(id)}`),
   cancelJob: (id) => request(`/api/v1/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
