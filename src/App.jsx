@@ -20,6 +20,9 @@ export default function App() {
   const [searchText, setSearchText] = useState('');
   const [objectType, setObjectType] = useState('all');
   const [selectedCamera, setSelectedCamera] = useState('');
+  const [uploadCameraId, setUploadCameraId] = useState('');
+  const [footageSidebarOpen, setFootageSidebarOpen] = useState(true);
+  const [openCameraFolders, setOpenCameraFolders] = useState({});
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -115,18 +118,18 @@ export default function App() {
 
   const handleUpload = async (event) => {
     event.preventDefault();
-    if (useKaggle ? !batchFiles.length : !file) return;
+    if ((useKaggle ? !batchFiles.length : !file) || !uploadCameraId) return;
     setUploading(true); setError(''); setNotice('');
     try {
       if (useKaggle) {
-        const result = await api.uploadKaggleBatch(batchFiles);
+        const result = await api.uploadKaggleBatch(batchFiles, uploadCameraId);
         setBatch(result);
         setNotice('Kaggle batch accepted. Videos will run in sequential GPU chunks.');
         setBatchFiles([]);
         event.target.reset();
         return;
       }
-      const result = await api.upload(file);
+      const result = await api.upload(file, uploadCameraId);
       setActiveJob(result.job_id);
       setJobs((current) => [{ id: result.job_id, filename: file.name, status: result.status }, ...current.filter((item) => item.id !== result.job_id)]);
       setJob({ id: result.job_id, filename: file.name, status: result.status, processed_frames: 0, total_frames: 0, detection_count: 0 });
@@ -192,12 +195,14 @@ export default function App() {
         <article><span><AlertTriangle size={16}/></span><small>OPEN EVENT CANDIDATES</small><strong>{eventCount}</strong></article>
       </section>
 
+      <div className="workspace-layout"><div className="workspace-main">
       <section id="ingestion" className="live-panel ingestion-panel">
         <div className="panel-heading"><div><small className="eyebrow">01 / INGESTION</small><h2>Process videos</h2><p>Run one video locally or submit a multi-video batch to Kaggle GPU.</p></div><span className="panel-tag"><Wifi size={13}/> PERSISTENT API</span></div>
         <form className="upload-form" onSubmit={handleUpload}>
           <label className="file-drop"><FileVideo size={25}/><strong>{useKaggle ? (batchFiles.length ? batchFiles.length + ' videos selected' : 'Choose a batch of traffic videos') : (file?.name || 'Choose a traffic video')}</strong><small>MP4, AVI, MOV, MKV or M4V · maximum 500 MB per video</small><input type="file" multiple={useKaggle} accept=".mp4,.avi,.mov,.mkv,.m4v,video/*" onChange={(e) => { if (useKaggle) setBatchFiles(Array.from(e.target.files || [])); else setFile(e.target.files?.[0] || null); }}/></label>
+          <label className="camera-target"><span>STORE FOOTAGE IN CAMERA FOLDER</span><select required value={uploadCameraId} onChange={(e) => setUploadCameraId(e.target.value)}><option value="">Select camera</option>{cameras.map((camera) => <option key={camera.id} value={camera.id}>{camera.name} · {camera.id}</option>)}</select></label>
           <label className="kaggle-toggle"><input type="checkbox" checked={useKaggle} onChange={(e) => { setUseKaggle(e.target.checked); setFile(null); setBatchFiles([]); }}/><span><b>Use Kaggle GPU</b><small>Multi-video batch · sequential GPU chunks</small></span></label>
-          <button className="primary-action" type="submit" disabled={(useKaggle ? !batchFiles.length : !file) || uploading || health !== 'online'}>{uploading ? <Loader2 className="spin" size={16}/> : <Upload size={16}/>} {uploading ? 'UPLOADING…' : 'UPLOAD & PROCESS'}</button>
+          <button className="primary-action" type="submit" disabled={(useKaggle ? !batchFiles.length : !file) || !uploadCameraId || uploading || health !== 'online' || !cameras.length}>{uploading ? <Loader2 className="spin" size={16}/> : <Upload size={16}/>} {uploading ? 'UPLOADING…' : 'UPLOAD & PROCESS'}</button>
         </form>
         {batch && <div className="job-card batch-card"><div className="job-title"><div><small>KAGGLE GPU BATCH · {batch.id || batch.batch_id}</small><strong>{batch.total_videos} videos · chunk {batch.current_chunk || 0} / {batch.total_chunks || '—'}</strong></div><span className={'job-status ' + batch.status}>{pretty(batch.status)}</span></div><div className="job-stats"><span>Completed <b>{batch.completed_videos || 0}</b></span><span>Failed <b>{batch.failed_videos || 0}</b></span><span>Total <b>{batch.total_videos}</b></span></div><div className="progress-track"><i style={{width: Math.min(100, (((batch.completed_videos || 0) + (batch.failed_videos || 0)) / Math.max(1, batch.total_videos)) * 100) + '%'}}/></div>{batch.error && <p className="job-error">{batch.error}</p>}<small className="data-note">Per-video results become available when each GPU chunk finishes.</small></div>}
         {job && <div className="job-card"><div className="job-title"><div><small>ACTIVE PROCESSING JOB</small><strong>{job.filename || job.id}</strong></div><span className={'job-status ' + job.status}>{pretty(job.status)}</span></div><div className="job-stats"><span>Frames <b>{job.processed_frames ?? 0} / {job.total_frames || '—'}</b></span><span>Detection records <b>{job.detection_count ?? detections.length}</b></span><span>Created <b>{formatTime(job.created_at)}</b></span></div>{job.total_frames > 0 && <div className="progress-track"><i style={{width: Math.min(100, ((job.processed_frames || 0) / job.total_frames) * 100) + '%'}}/></div>}{['queued', 'processing'].includes(job.status) && !job.cancel_requested && <button className="secondary-action cancel-job-action" onClick={async () => { try { await api.cancelJob(job.id); setJob((current) => current ? { ...current, cancel_requested: true } : current); setNotice('Cancellation requested. The current inference step will finish before processing stops.'); } catch (err) { setError(err.message || 'Could not cancel this job.'); } }}>STOP JOB</button>}{job.cancel_requested && <p className="job-error">Cancellation requested…</p>}{job.status === 'failed' && <p className="job-error">{job.error}</p>}{job.status === 'completed' && <p className="job-complete"><CheckCircle2 size={14}/> Processing completed. Observations loaded from SQLite.</p>}{job.status === 'completed' && <div className="annotated-video-tools">{annotatedVideo ? <div className="annotated-video-preview"><video controls playsInline preload="metadata" src={annotatedVideo}/><a href={annotatedVideo} download>DOWNLOAD ANNOTATED MP4</a></div> : <button className="secondary-action" onClick={generateAnnotatedVideo} disabled={renderingVideo}>{renderingVideo ? <Loader2 className="spin" size={14}/> : <Video size={14}/>} {renderingVideo ? 'RENDERING VIDEO…' : 'GENERATE ANNOTATED VIDEO'}</button>}</div>}{job.status === 'cancelled' && <p className="job-error">Job cancelled. Previously saved detections remain available.</p>}</div>}
@@ -224,7 +229,31 @@ export default function App() {
         <div className="panel-heading"><div><small className="eyebrow">04 / EVENT REVIEW</small><h2>Event candidates</h2><p>Rule-generated candidates require human review; they are not confirmed incidents.</p></div><div className="event-actions"><span className="panel-tag">{events.length} RECORDS</span><button className="secondary-action" disabled={!activeJob} onClick={async () => { try { const result = await api.evaluateEvents(activeJob); setNotice(result.warning || 'Event candidates generated.'); await loadDashboard(); } catch (err) { setError(err.message); } }}>GENERATE CANDIDATES</button></div></div>
         <div className="event-list">{events.map((item)=><article key={item.id}><span className={'severity ' + item.severity.toLowerCase()}/><div><b>{pretty(item.event_type)}</b><p>{item.description}</p><small>{item.id} · {formatTime(item.created_at)} · {item.job_id || 'No linked job'}</small></div><span className="event-status">{item.status}</span>{item.status === 'OPEN' && <button onClick={async()=>{try{await api.updateEvent(item.id,'REVIEWED');await loadDashboard();}catch(err){setError(err.message);}}}>MARK REVIEWED <ChevronRight size={13}/></button>}</article>)}{!events.length&&<div className="empty-state">No event candidates have been generated yet.</div>}</div>
       </section>
-      <footer className="live-footer"><Shield size={14}/> RESEARCH DEMONSTRATION · Process only footage you are authorized to use. Outputs are not authenticated evidence.</footer>
+            <footer className="live-footer"><Shield size={14}/> RESEARCH DEMONSTRATION · Process only footage you are authorized to use. Outputs are not authenticated evidence.</footer>
+      </div>
+      <aside className={'footage-sidebar ' + (footageSidebarOpen ? 'is-open' : 'is-collapsed')} aria-label="Processed footage by camera">
+        <div className="footage-sidebar-head">
+          {footageSidebarOpen && <div><small className="eyebrow">FOOTAGE LIBRARY</small><h2>Camera folders</h2><p>{jobs.length} video records</p></div>}
+          <button type="button" aria-label={footageSidebarOpen ? 'Collapse footage sidebar' : 'Expand footage sidebar'} title={footageSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'} onClick={() => setFootageSidebarOpen((value) => !value)}><ChevronRight size={16} className={footageSidebarOpen ? 'sidebar-chevron open' : 'sidebar-chevron'}/></button>
+        </div>
+        {footageSidebarOpen && <div className="footage-folder-list">
+          {cameras.map((camera) => {
+            const cameraJobs = jobs.filter((item) => item.camera_id === camera.id);
+            const isOpen = openCameraFolders[camera.id] !== false;
+            return <section className="footage-folder" key={camera.id}>
+              <button type="button" className="footage-folder-toggle" onClick={() => setOpenCameraFolders((current) => ({...current, [camera.id]: !isOpen}))}>
+                <Camera size={15} className="folder-icon"/>
+                <span className="folder-name"><b>{camera.name}</b><small>{camera.location}</small></span>
+                <span className="folder-count">{cameraJobs.length}</span><ChevronRight size={14} className={isOpen ? 'folder-chevron open' : 'folder-chevron'}/>
+              </button>
+              {isOpen && <div className="footage-folder-items">{cameraJobs.map((item) => <button type="button" key={item.id} className={'footage-item ' + (activeJob === item.id ? 'active' : '')} onClick={() => selectJob(item.id)}><FileVideo size={14}/><span><b>{item.filename}</b><small>{pretty(item.status)} · {formatTime(item.created_at)}</small></span>{item.annotated_video_ready && <CheckCircle2 size={13} className="footage-ready"/>}</button>)}{!cameraJobs.length && <small className="folder-empty">No footage in this folder yet.</small>}</div>}
+            </section>;
+          })}
+          {jobs.some((item) => !item.camera_id) && <section className="footage-folder"><div className="footage-folder-toggle"><span className="folder-name"><b>Unassigned footage</b></span><span className="folder-count">{jobs.filter((item) => !item.camera_id).length}</span></div>{jobs.filter((item) => !item.camera_id).map((item) => <button type="button" key={item.id} className={'footage-item ' + (activeJob === item.id ? 'active' : '')} onClick={() => selectJob(item.id)}><FileVideo size={14}/><span><b>{item.filename}</b><small>{pretty(item.status)}</small></span></button>)}</section>}
+          {!cameras.length && <div className="folder-empty">Register a camera to create your first footage folder.</div>}
+        </div>}
+      </aside>
+      </div>
     </div>
   </main>;
 }
