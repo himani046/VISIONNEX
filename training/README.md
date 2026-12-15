@@ -1,63 +1,72 @@
-# VISIONNEX Model Training
+# VISIONNEX Model Training — Synopsis-Aligned Plan
 
-Hybrid data strategy: Indian datasets are the primary domain; international datasets are used for complementary identity benchmarks and controlled comparisons.
+Training is one part of VISIONNEX, not the whole project. The approved synopsis requires traffic intelligence, crowd intelligence, cross-camera association, event alerts, intelligent video search and evidence retrieval. Each model must be tied to a module and evaluated on a suitable held-out dataset.
 
-## Dataset roles
+## Module-to-model/data map
 
-| Dataset | Intended use | Important limitation |
-|---|---|---|
-| UVH-26 (IISc) | Primary Indian CCTV vehicle detection and fine-grained vehicle classes | Image dataset; not a synchronized multi-camera Re-ID video benchmark |
-| IDD (IIIT Hyderabad) | Indian road-scene diversity and detection/segmentation domain adaptation | Check the selected release's annotation format and license before conversion |
-| DATS_2022 | Supplementary Indian traffic detection | Verify class taxonomy, split and annotation quality before mixing |
-| VeRi-776 | Vehicle Re-ID training and benchmark comparison | Not Indian traffic; identity benchmark, not detector training |
-| CityFlowV2 | Multi-camera tracking/Re-ID evaluation and research comparison | Not Indian traffic; access governed by dataset terms |
+| Synopsis module | Model/algorithm work | Dataset strategy | Required evaluation |
+|---|---|---|---|
+| Video processing | OpenCV/FFmpeg decode, timestamps and frame sampling | Authorized recorded camera clips | Decode success, timestamp correctness, throughput |
+| Traffic intelligence | YOLO vehicle detector + ByteTrack; line/region analytics | UVH-26 primary Indian CCTV detection; IDD and DATS_2022 supplementary after annotation audit | Precision, recall, mAP50, mAP50–95; count error; IDF1/HOTA for tracks |
+| Crowd intelligence | Person detection + person tracking; ROI-based density and movement summaries | IDD/other appropriately licensed person-labelled data plus authorized local clips | Person detection metrics, count/density error, event precision/recall |
+| Cross-camera intelligence | Vehicle Re-ID embeddings + time/geographic candidate filtering; optional ANPR agreement | VeRi-776 and CityFlowV2 for benchmark development; Indian identity-labelled camera sequences required for Indian-domain validation | Rank-1/Rank-k, mAP, false association rate, IDF1/HOTA where applicable |
+| ANPR | Indian plate detector + OCR | Dedicated Indian number-plate dataset with suitable plate/character labels and usage rights | Plate detection rate, exact character accuracy, normalized edit distance |
+| Event intelligence | Initially transparent rules over tracks, flow, density and configured regions; learned event models only with labelled event data | Event-labelled authorized clips for each event type | Event precision, recall, F1, false alerts per camera-hour |
+| Intelligent search | Structured metadata filters; visual embeddings + FAISS/pgvector only after validation | Query/relevance-labelled retrieval set | Precision@K, Recall@K, retrieval latency |
+| Evidence retrieval | Clip extraction and metadata/integrity pipeline; not a standalone detector | Authorized source clips and event annotations | Correct clip/time/camera, integrity verification, retrieval latency |
 
-Do not combine datasets blindly. Keep source dataset, original IDs, camera IDs, sequence IDs and split provenance in the metadata. Never merge identity labels from different datasets into one identity namespace.
+## Dataset roles and limits
+
+- **UVH-26 (IISc):** primary Indian CCTV vehicle detection data. It is not a synchronized multi-camera identity benchmark.
+- **IDD:** Indian road-scene diversity. Inspect the chosen release, class taxonomy, annotation format and license before conversion.
+- **DATS_2022:** supplementary Indian traffic data. Audit class mapping, annotation quality and split provenance before mixing.
+- **VeRi-776:** vehicle Re-ID training/benchmark data; non-Indian domain, so it cannot alone establish Indian deployment performance.
+- **CityFlowV2:** multi-camera vehicle tracking/Re-ID benchmark; useful for methodology and comparison, but not Indian traffic.
+- **Indian multi-camera identity data:** required before making a claim about Indian cross-camera association. If unavailable, report cross-camera evaluation as a limitation and collect an authorized, consent/governance-reviewed evaluation set.
+- **Indian ANPR data:** must be sourced separately. Do not assume UVH-26, IDD or DATS_2022 provides the plate annotations needed for OCR.
+
+Do not combine datasets blindly. Preserve source dataset, original IDs, camera IDs, sequence IDs and split provenance. Never merge identity labels from different datasets into one identity namespace. Split by camera/sequence where possible to reduce leakage.
 
 ## Suggested Drive layout
 
 ```text
 MyDrive/VISIONNEX-Research/
-  datasets/
-    raw/       # original downloads; do not modify
-    processed/ # generated crops and converted annotations
-    manifests/ # checksums, license notes, split manifests
-  runs/
-    detector/
-    reid/
+  datasets/raw/
+  datasets/processed/
+  datasets/manifests/
+  runs/detector/
+  runs/crowd/
+  runs/reid/
+  runs/anpr/
+  runs/events/
   exports/
-    detector/
-    reid/
 ```
 
-Keep raw data outside Git. Do not upload datasets, videos, crops, or model weights to this repository.
+Keep raw data, videos, crops and weights outside Git. Store scripts, configs, manifests without private data, and experiment reports in Git.
 
 ## First training experiment: Indian vehicle detector
 
-1. Download UVH-26 from its official dataset page and read its license/usage terms.
-2. Preserve the original release unchanged in `datasets/raw/UVH-26/`.
-3. Inspect the actual annotation files and class list. Do not assume the dataset is already YOLO-formatted.
-4. Convert using a dataset-specific adapter only after the annotation schema is verified.
-5. Create a fixed train/validation/test split. Avoid random frame-level splitting when images are related to the same camera/time sequence.
-6. Generate a Ultralytics dataset YAML with the actual class names and processed paths.
+1. Download UVH-26 from its official source and review the license.
+2. Preserve the original release unchanged.
+3. Inspect actual annotation schema and exact class list.
+4. Convert with a dataset-specific adapter only after schema verification.
+5. Create fixed train/validation/test splits; avoid related camera/time leakage.
+6. Create a YAML using the exact verified class mapping.
 7. Run `python training/scripts/audit_yolo_dataset.py --data /path/to/data.yaml`.
-8. Train using `python training/scripts/train_detector.py --data /path/to/data.yaml`.
-9. Evaluate on a held-out Indian test split and record mAP50, mAP50-95, precision and recall.
+8. Train with `python training/scripts/train_detector.py --data /path/to/data.yaml`.
+9. Evaluate against a held-out Indian test set and a pretrained baseline.
 
-Initial T4 experiment defaults are conservative starting points, not claimed optimal settings: 640 image size, 30 epochs, batch 8, 2 workers, seed 42. Reduce batch or use a smaller image size if CUDA memory is insufficient.
+Initial T4 defaults (640 image size, 30 epochs, batch 8, 2 workers, seed 42) are starting points, not optimized settings. Adjust batch size to actual GPU memory.
 
-## Re-ID experiment
+## Subsequent experiments
 
-Train an OSNet-family model on VeRi-776 using its official identity/camera split. Evaluate Rank-1 and mAP on the official benchmark protocol. Then evaluate domain transfer on an Indian multi-camera dataset only if it supplies reliable vehicle identity and camera labels. UVH-26 alone cannot validate cross-camera identity matching.
+1. Person/vehicle detector evaluation and crowd counting.
+2. Vehicle Re-ID on official VeRi-776 protocol; benchmark on CityFlowV2.
+3. Indian-domain cross-camera evaluation only when reliable Indian identity labels are available.
+4. Indian plate detection and OCR as a separate dataset/model pipeline.
+5. Event rules first; train event classifiers only when event-labelled video is available.
+6. Retrieval evaluation using labelled queries and relevant clips.
 
-## Reproducibility
+## Reproducibility checklist
 
-For every experiment, save:
-- dataset version, source URL, license and checksum manifest;
-- exact split manifest and class mapping;
-- Python, PyTorch, CUDA, Ultralytics versions;
-- model initialization/checkpoint and all hyperparameters;
-- random seed, training logs, validation metrics and test metrics;
-- hardware/runtime details.
-
-Do not report test-set results used for model selection. Do not claim Indian cross-camera Re-ID performance without an Indian identity-labelled test set.
+For each run save dataset version/source/license/checksums, split manifests, class mapping, software/CUDA versions, initial checkpoint, hyperparameters, seed, logs, metrics, hardware and model artifact. Never tune against the test set or report proposed targets as results.
