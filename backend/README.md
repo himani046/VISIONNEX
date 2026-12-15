@@ -6,7 +6,7 @@ VISIONNEX is a unified AI framework for **cross-camera tracking, event intellige
 
 ## Current prototype (not the complete synopsis)
 
-This service accepts an authorized video file, decodes it with OpenCV, runs Ultralytics YOLO detection with persistent ByteTrack IDs, and stores frame-level detections in SQLite.
+This service accepts an authorized video file, decodes it with OpenCV, runs the VISIONNEX hybrid detector (UVH-26 DAMO-YOLO-L vehicle stream + YOLO26x person/traffic-light stream), uses independent ByteTrack states, and stores typed frame-level detections in SQLite.
 
 Implemented prototype endpoints:
 - `GET /health` — service health
@@ -18,7 +18,7 @@ Implemented prototype endpoints:
 
 ## Explicit limitations
 
-The current code does **not** yet implement camera registration/geo-tagging, crowd analytics, cross-camera Re-ID, ANPR/OCR, traffic-flow/congestion analytics, event intelligence, intelligent search, evidence clip retrieval, PostgreSQL/PostGIS, or the complete police dashboard workflow.
+The hybrid detector handles vehicle, person and traffic-light object detection only. It does **not** yet implement camera registration/geo-tagging, crowd analytics, cross-camera Re-ID, ANPR/OCR, traffic-flow/congestion analytics, event intelligence, intelligent search, evidence clip retrieval, PostgreSQL/PostGIS, or the complete police dashboard workflow.
 
 ByteTrack IDs are local to one processing job. They are not global identities and must not be presented as cross-camera matches. Detection records alone are not an evidence-retrieval system.
 
@@ -28,7 +28,8 @@ SQLite and FastAPI BackgroundTasks are prototype choices only. The aligned roadm
 
 - Python 3.10–3.12 recommended
 - For GPU inference, install the PyTorch build matching the runtime CUDA version before installing the remaining requirements.
-- First inference downloads configured YOLO weights (default `yolo11n.pt`). Keep weights outside Git.
+- YOLO26x weights may download on first inference. Keep weights and the UVH-26 engine outside Git.
+- The UVH-26 DAMO .pth checkpoint is not directly loadable by Ultralytics. Export it to an Ultralytics-compatible end-to-end ONNX/TensorRT engine and configure VISIONNEX_VEHICLE_MODEL. See [hybrid detection architecture](../docs/hybrid_detection_architecture.md).
 
 ## Setup (from repository root)
 
@@ -40,7 +41,8 @@ python -m venv .venv
 source .venv/bin/activate
 
 pip install -r backend/requirements.txt
-# Copy backend/.env.example to backend/.env and edit if needed
+# Copy backend/.env.example to backend/.env.
+# Set VISIONNEX_VEHICLE_MODEL to the exported UVH-26 DAMO engine first.
 uvicorn app.main:app --app-dir backend --reload --host 0.0.0.0 --port 8000
 ```
 
