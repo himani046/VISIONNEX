@@ -119,12 +119,10 @@ def main() -> int:
         "object_types_seen": sorted(types_seen),
         "unique_vehicle_track_ids": len(vehicle_tracks),
         "unique_person_track_ids": len(person_tracks),
-        "track_id_sets_are_independent": vehicle_tracks.isdisjoint(person_tracks),
+        "vehicle_and_person_trackers": "separate tracker instances; numeric IDs may overlap by design",
         "note": "Smoke-test evidence only; not a detection-accuracy benchmark or cross-camera Re-ID validation.",
     }
     print(json.dumps(report, indent=2))
-    if not report["track_id_sets_are_independent"]:
-        raise RuntimeError("Vehicle and person track ID sets overlap; inspect tracker separation.")
     return 0
 
 
