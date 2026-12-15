@@ -1,42 +1,41 @@
-# VISIONNEX Command Interface
+# VISIONNEX
 
-Daylight cartographic traffic telemetry frontend built with React, Vite, Tailwind CSS, Framer Motion and Leaflet.
+A research prototype for multi-camera vehicle tracking, traffic intelligence and video evidence retrieval.
 
-## Run locally
+## Repository layout
 
-    npm install
-    npm run dev
+- `src/` — React + Vite command interface.
+- `backend/` — FastAPI service and the first real video-inference pipeline.
 
-## Production build
+## Frontend
 
-    npm run build
-    npm run preview
+```bash
+npm install
+npm run dev
+```
 
-## Current status
+## Backend — real video inference (Milestone 1)
 
-This is a frontend prototype with simulated telemetry. It does not connect to a real CCTV or RTSP source, FastAPI backend, YOLO inference process, ByteTrack service, OCR engine, PostgreSQL/PostGIS, FAISS or pgvector yet.
+Python 3.10–3.12 is recommended. From the repository root:
 
-Camera coordinates, vehicle IDs, license plates, confidence values, events and similarity scores are illustrative demo data. Do not use them as real surveillance or incident evidence.
+```bash
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r backend/requirements.txt
+uvicorn app.main:app --app-dir backend --reload --host 0.0.0.0 --port 8000
+```
 
-## Included
+Open http://localhost:8000/docs. Upload an authorized MP4/AVI/MOV/MKV video through `POST /api/v1/videos`. The backend runs actual Ultralytics YOLO detection with persistent ByteTrack IDs, stores frame-level results in SQLite, and exposes job progress and paginated detections. Default model weights (`yolo11n.pt`) download on first inference.
 
-- Daylight cartographic palette and tabular telemetry typography
-- Canvas vehicle viewport with YOLO-style boxes and trajectory tails
-- Selectable object inspector
-- Leaflet camera registry and geofence
-- Detection, geofence and Re-ID tabs
-- Simulated event and ANPR telemetry
-- Timeline scrubber and playback controls
-- Command palette: Cmd+K / Ctrl+K
-- Keyboard toggles: B for boxes, T for trails, Esc to close overlays
+Configuration: copy `backend/.env.example` to `backend/.env`. Keep downloaded weights, uploaded videos and the SQLite database out of Git.
 
-## Integration sequence
+See [backend/README.md](backend/README.md) for setup, API details and limitations.
 
-1. Replace simulated telemetry with a FastAPI WebSocket event contract.
-2. Connect authorized video sources and decoded frames.
-3. Connect camera registry and geofences to PostgreSQL/PostGIS.
-4. Connect real detections, track IDs and OCR results.
-5. Connect cross-camera embeddings and FAISS/pgvector similarity search.
-6. Add authentication, audit logging and evidence-retention controls.
+## Implementation status
 
-Use only CCTV feeds and datasets for which the project has authorization. Default camera coordinates are illustrative Indore demo locations.
+**Implemented:** video-file upload, OpenCV decoding, YOLO inference, ByteTrack tracking, SQLite detection persistence, job status/progress, REST endpoints and WebSocket progress updates.
+
+**Not implemented yet:** RTSP camera ingestion, cross-camera Re-ID, ANPR/OCR, traffic-event rules, PostgreSQL/PostGIS, vector search, authentication, audit trail and evidence chain-of-custody. Track IDs are local to one video job and must not be interpreted as cross-camera identities.
+
+All outputs are research/demo results. Use only footage and datasets you are authorized to process; this prototype is not a certified surveillance or evidentiary system.
