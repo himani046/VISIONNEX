@@ -72,6 +72,7 @@ app.add_middleware(
 
 _jobs: dict[str, dict[str, Any]] = {}
 _jobs_lock = threading.Lock()
+_cancel_requested: set[str] = set()
 _hybrid_detector: HybridDetector | None = None
 _model_lock = threading.Lock()
 _inference_lock = threading.Lock()
@@ -138,6 +139,20 @@ def update_job(job_id: str, **values: Any) -> None:
             _jobs[job_id].update(values)
 
 
+def cancellation_requested(job_id: str) -> bool:
+    with _jobs_lock:
+        return job_id in _cancel_requested
+
+
+def mark_cancelled(job_id: str) -> None:
+    update_job(job_id, status="cancelled", completed_at=datetime.now(timezone.utc).isoformat())
+    with _jobs_lock:
+        job = _jobs.get(job_id)
+        snapshot = dict(job) if job else None
+    if snapshot:
+        persist_job(snapshot)
+
+
 def get_hybrid_detector() -> HybridDetector:
     global _hybrid_detector
     with _model_lock:
@@ -171,6 +186,9 @@ def persist_job(job: dict[str, Any]) -> None:
 
 
 def _run_inference(job_id: str, video_path: str) -> None:
+    if cancellation_requested(job_id):
+        mark_cancelled(job_id)
+        return
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         update_job(job_id, status="failed", error="OpenCV could not open this video.", completed_at=datetime.now(timezone.utc).isoformat())
@@ -180,6 +198,10 @@ def _run_inference(job_id: str, video_path: str) -> None:
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
     fps = float(cap.get(cv2.CAP_PROP_FPS) or 0)
     fps = fps if fps > 0 else 25.0
+    if cancellation_requested(job_id):
+        cap.release()
+        mark_cancelled(job_id)
+        return
     update_job(job_id, status="processing", total_frames=total)
     persist_job(_jobs[job_id])
     frame_index = 0
@@ -192,6 +214,8 @@ def _run_inference(job_id: str, video_path: str) -> None:
         # Track IDs are scoped to this video job, never shared between jobs.
         detector.reset_trackers()
         while True:
+            if cancellation_requested(job_id):
+                break
             ok, frame = cap.read()
             if not ok:
                 break
@@ -233,14 +257,17 @@ def _run_inference(job_id: str, video_path: str) -> None:
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, batch)
 
-        update_job(
-            job_id,
-            status="completed",
-            processed_frames=frame_index,
-            detection_count=total_detections,
-            completed_at=datetime.now(timezone.utc).isoformat(),
-        )
-        persist_job(_jobs[job_id])
+        if cancellation_requested(job_id):
+            mark_cancelled(job_id)
+        else:
+            update_job(
+                job_id,
+                status="completed",
+                processed_frames=frame_index,
+                detection_count=total_detections,
+                completed_at=datetime.now(timezone.utc).isoformat(),
+            )
+            persist_job(_jobs[job_id])
     except Exception as exc:
         log.exception("Inference failed for job %s", job_id)
         update_job(job_id, status="failed", error=str(exc), completed_at=datetime.now(timezone.utc).isoformat())
@@ -341,6 +368,22 @@ def job_status(job_id: str) -> dict[str, Any]:
     return {k: v for k, v in job.items() if k != "video_path"}
 
 
+@app.post("/api/v1/jobs/{job_id}/cancel")
+def cancel_job(job_id: str) -> dict[str, Any]:
+    """Request cooperative cancellation of a queued or processing video job."""
+    with _jobs_lock:
+        job = _jobs.get(job_id)
+        if job is None:
+            raise HTTPException(404, "Job not found or not active in this API process.")
+        if job["status"] not in {"queued", "processing"}:
+            raise HTTPException(409, f"Cannot cancel a job with status '{job['status']}'.")
+        _cancel_requested.add(job_id)
+        job["cancel_requested"] = True
+        snapshot = dict(job)
+    persist_job(snapshot)
+    return {"job_id": job_id, "status": snapshot["status"], "message": "Cancellation requested. Processing will stop after the current inference step."}
+
+
 @app.get("/api/v1/jobs/{job_id}/detections")
 def job_detections(job_id: str, limit: int = 500, offset: int = 0) -> dict[str, Any]:
     if limit < 1 or limit > 5000 or offset < 0:
@@ -383,7 +426,7 @@ async def job_updates(websocket: WebSocket, job_id: str) -> None:
                 await websocket.send_json({"error": "Job not found"})
                 return
             await websocket.send_json({k: v for k, v in job.items() if k != "video_path"})
-            if job["status"] in {"completed", "failed"}:
+            if job["status"] in {"completed", "failed", "cancelled"}:
                 return
             await asyncio.sleep(1)
     except WebSocketDisconnect:
