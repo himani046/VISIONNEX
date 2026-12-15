@@ -170,3 +170,10 @@ body:has(.live-app){position:static!important}
 .kaggle-toggle b { font-size:12px; letter-spacing:.04em; }
 .kaggle-toggle small { color:#69727d; font-size:11px; }
 .batch-card { margin-top:16px; }
+
+
+/* Annotated surveillance video playback */
+.annotated-video-tools { display: grid; gap: 14px; margin-top: 14px; }
+.annotated-video-preview { display: grid; gap: 10px; }
+.annotated-video-preview video { display: block; width: 100%; max-height: 620px; background: #080b0a; border-radius: 10px; }
+.annotated-video-preview a { width: fit-content; color: inherit; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-decoration: underline; text-underline-offset: 4px; }
