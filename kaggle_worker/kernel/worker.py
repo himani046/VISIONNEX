@@ -1,6 +1,6 @@
-"""Kaggle GPU entrypoint for VISIONNEX batch processing.
+""""Kaggle GPU entrypoint for VISIONNEX batch processing.
 
-Input dataset layout:
+Input dataset layout (the Kaggle mount may add one or more parent directories):
   videos/<video_id>/<original_filename>
   models/UVH-26-MV-DAMO-YOLO-L.pth
   models/yolo26x.pt
@@ -27,7 +27,7 @@ LOG_EVERY_FRAMES = 50
 
 
 def write_json(path: Path, payload: dict) -> None:
-    path.write_text(json.dumps(payload, ensure_ascii=False) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(payload, ensure_ascii=False) + "\\n", encoding="utf-8")
 
 
 def run(command: list[str], cwd: Path | None = None) -> None:
@@ -35,18 +35,68 @@ def run(command: list[str], cwd: Path | None = None) -> None:
     subprocess.run(command, cwd=str(cwd) if cwd else None, check=True)
 
 
+def locate_dataset() -> tuple[Path, dict]:
+    """Find the staged manifest regardless of Kaggle's dataset mount nesting."""
+    if not INPUT_ROOT.exists():
+        raise RuntimeError(f"Kaggle input mount does not exist: {INPUT_ROOT}")
+
+    candidates = sorted(INPUT_ROOT.rglob("manifest.json"))
+    if not candidates:
+        mounted = [str(p.relative_to(INPUT_ROOT)) for p in INPUT_ROOT.rglob("*") if p.is_file()]
+        preview = mounted[:40]
+        raise RuntimeError(
+            f"manifest.json not found anywhere under {INPUT_ROOT}. "
+            f"Mounted files (first {len(preview)}): {preview}"
+        )
+
+    valid = []
+    for path in candidates:
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(payload, dict) and isinstance(payload.get("videos"), list):
+            valid.append((path, payload))
+
+    if len(valid) != 1:
+        locations = [str(path) for path, _ in valid]
+        raise RuntimeError(
+            f"Expected exactly one valid VISIONNEX manifest under {INPUT_ROOT}; "
+            f"found {len(valid)}: {locations}"
+        )
+
+    manifest_path, manifest = valid[0]
+    dataset_root = manifest_path.parent
+    required = [
+        dataset_root / "models" / "UVH-26-MV-DAMO-YOLO-L.pth",
+        dataset_root / "models" / "yolo26x.pt",
+    ]
+    missing = [str(path) for path in required if not path.is_file()]
+    if missing:
+        raise RuntimeError(
+            f"Manifest found at {manifest_path}, but required model files are missing: {missing}"
+        )
+
+    for item in manifest["videos"]:
+        relative = item.get("relative_path")
+        if not relative or not (dataset_root / relative).is_file():
+            raise RuntimeError(
+                f"Video file listed in manifest is missing: video_id={item.get('video_id')} "
+                f"path={relative!r} dataset_root={dataset_root}"
+            )
+
+    return dataset_root, manifest
+
+
 def main() -> None:
     started = time.time()
     print("[startup] VISIONNEX Kaggle worker starting.", flush=True)
-    input_dirs = [p for p in INPUT_ROOT.iterdir() if p.is_dir()]
-    if not input_dirs:
-        raise RuntimeError("No Kaggle input dataset was mounted.")
-    dataset = input_dirs[0]
-    manifest_path = dataset / "manifest.json"
-    if not manifest_path.exists():
-        raise RuntimeError(f"manifest.json not found in {dataset}")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    print(f"[input] Dataset: {dataset}; videos: {len(manifest.get('videos', []))}", flush=True)
+    dataset, manifest = locate_dataset()
+    print(
+        f"[input] Dataset root: {dataset}; videos: {len(manifest['videos'])}; "
+        f"manifest: {dataset / 'manifest.json'}",
+        flush=True,
+    )
 
     repo = WORK_ROOT / "VISIONNEX"
     run(["git", "clone", "--depth", "1", "https://github.com/himani046/VISIONNEX.git", str(repo)])
@@ -65,9 +115,6 @@ def main() -> None:
 
     vehicle_weights = dataset / "models" / "UVH-26-MV-DAMO-YOLO-L.pth"
     people_weights = dataset / "models" / "yolo26x.pt"
-    if not vehicle_weights.exists() or not people_weights.exists():
-        raise RuntimeError("Both model weights must be present in the staged dataset.")
-
     print("[models] Loading UVH-26 DAMO-YOLO-L and YOLO26x. This can take several minutes.", flush=True)
     detector = HybridDetector(
         vehicle_weights=str(vehicle_weights),
@@ -121,7 +168,7 @@ def main() -> None:
                             "class_name": detection.class_name,
                             "confidence": detection.confidence,
                             "x1": x1, "y1": y1, "x2": x2, "y2": y2,
-                        }) + "\n")
+                        }) + "\\n")
                         detection_count += 1
                     frame_index += 1
                     processed_frames += 1
@@ -158,7 +205,7 @@ def main() -> None:
                 "failed_videos": failed,
                 "total_videos": total_videos,
             }
-            status_out.write(json.dumps(status) + "\n")
+            status_out.write(json.dumps(status) + "\\n")
             status_out.flush()
             detections_out.flush()
             print(json.dumps({"batch_progress": index, "total_videos": total_videos, "video": status}), flush=True)
