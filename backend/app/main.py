@@ -399,18 +399,37 @@ def job_status(job_id: str) -> dict[str, Any]:
 
 @app.post("/api/v1/jobs/{job_id}/cancel")
 def cancel_job(job_id: str) -> dict[str, Any]:
-    """Request cooperative cancellation of a queued or processing video job."""
+    """Cancel an in-process job or a persisted Kaggle job."""
     with _jobs_lock:
         job = _jobs.get(job_id)
-        if job is None:
-            raise HTTPException(404, "Job not found or not active in this API process.")
-        if job["status"] not in {"queued", "processing"}:
-            raise HTTPException(409, f"Cannot cancel a job with status '{job['status']}'.")
-        _cancel_requested.add(job_id)
-        job["cancel_requested"] = True
-        snapshot = dict(job)
-    persist_job(snapshot)
-    return {"job_id": job_id, "status": snapshot["status"], "message": "Cancellation requested. Processing will stop after the current inference step."}
+        if job is not None:
+            if job["status"] not in {"queued", "processing"}:
+                raise HTTPException(409, f"Cannot cancel a job with status '{job['status']}'.")
+            _cancel_requested.add(job_id)
+            job["cancel_requested"] = True
+            snapshot = dict(job)
+            persist_job(snapshot)
+            return {"job_id": job_id, "status": snapshot["status"],
+                    "cancel_requested": True,
+                    "message": "Cancellation requested. Local inference will stop after the current inference step."}
+
+    # Kaggle-uploaded jobs are persisted in SQLite and are not present in the
+    # local process's _jobs dictionary. Previously this path returned 404,
+    # leaving their dashboard status stuck at QUEUED.
+    with db() as con:
+        row = con.execute("SELECT status FROM jobs WHERE id=?", (job_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Job not found.")
+        if row["status"] not in {"queued", "processing"}:
+            raise HTTPException(409, f"Cannot cancel a job with status '{row['status']}'.")
+        con.execute(
+            "UPDATE jobs SET status='cancelled', completed_at=?, error=? WHERE id=?",
+            (datetime.now(timezone.utc).isoformat(),
+             "Cancelled by user. Any already-running Kaggle computation may finish, but its result will not be imported.",
+             job_id),
+        )
+    return {"job_id": job_id, "status": "cancelled", "cancel_requested": False,
+            "message": "Job marked cancelled. An already-running Kaggle kernel may continue until its current run ends."}
 
 
 def _render_annotated_video(job_id: str) -> Path:
