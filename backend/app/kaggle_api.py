@@ -77,45 +77,93 @@ def _set_batch(batch_id: str, **changes: Any) -> dict[str, Any]:
     return snapshot
 
 
-def _import_chunk(output_dir: Path, job_map: dict[str, str]) -> tuple[int, int]:
-    status_path = output_dir / "results" / "video_status.jsonl"
-    detections_path = output_dir / "results" / "detections.jsonl"
-    completed = failed = 0
+def _import_chunk(
+    output_dir: Path, job_map: dict[str, str], expected_video_ids: set[str]
+) -> tuple[int, int]:
+    """Validate a complete Kaggle chunk, persist its detections, then render MP4s."""
+    results_dir = output_dir / "results"
+    status_path = results_dir / "video_status.jsonl"
+    detections_path = results_dir / "detections.jsonl"
+    batch_status_path = results_dir / "batch_status.json"
+
+    missing_files = [str(path) for path in (status_path, detections_path, batch_status_path) if not path.is_file()]
+    if missing_files:
+        raise RuntimeError(f"Kaggle output is incomplete; missing required files: {missing_files}")
+
+    batch_status = json.loads(batch_status_path.read_text(encoding="utf-8"))
+    if int(batch_status.get("total_videos", -1)) != len(expected_video_ids):
+        raise RuntimeError(
+            f"Kaggle batch manifest mismatch: expected {len(expected_video_ids)} videos, "
+            f"worker reports {batch_status.get('total_videos')!r}."
+        )
+
     statuses: dict[str, dict] = {}
-    if status_path.exists():
-        for line in status_path.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                row = json.loads(line)
-                statuses[row["video_id"]] = row
+    for line_number, line in enumerate(status_path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        video_id = row.get("video_id")
+        if video_id not in expected_video_ids:
+            raise RuntimeError(f"Unexpected video_id in Kaggle status file at line {line_number}: {video_id!r}")
+        if video_id in statuses:
+            raise RuntimeError(f"Duplicate video status for video_id={video_id}.")
+        statuses[video_id] = row
+
+    missing_statuses = expected_video_ids - statuses.keys()
+    if missing_statuses:
+        raise RuntimeError(f"Kaggle did not return status records for videos: {sorted(missing_statuses)}")
+
+    completed = sum(row.get("status") == "completed" for row in statuses.values())
+    failed = sum(row.get("status") == "failed" for row in statuses.values())
+    if completed + failed != len(expected_video_ids):
+        raise RuntimeError("Kaggle returned an unsupported or missing per-video status.")
+
+    rows: list[tuple] = []
     with _db() as con:
         for video_id, status in statuses.items():
             job_id = job_map[video_id]
-            state = status.get("status", "failed")
-            completed += state == "completed"
-            failed += state == "failed"
+            state = status["status"]
             con.execute("""UPDATE jobs SET status=?, total_frames=?, processed_frames=?,
                 detection_count=?, error=?, completed_at=? WHERE id=?""",
                 (state, status.get("total_frames", 0), status.get("processed_frames", 0),
                  status.get("detection_count", 0), status.get("error"), _now(), job_id))
-        if detections_path.exists():
-            rows = []
-            for line in detections_path.read_text(encoding="utf-8").splitlines():
-                if not line.strip():
-                    continue
-                item = json.loads(line)
-                job_id = job_map[item["video_id"]]
-                rows.append((job_id, item["frame"], item["timestamp_sec"], item.get("track_id"),
-                    item["class_id"], item["object_type"], item["class_name"], item["confidence"],
-                    item["x1"], item["y1"], item["x2"], item["y2"]))
-                if len(rows) >= 2000:
-                    con.executemany("""INSERT INTO detections
-                    (job_id,frame,timestamp_sec,track_id,class_id,object_type,class_name,confidence,x1,y1,x2,y2)
-                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""", rows)
-                    rows.clear()
-            if rows:
+
+        for line_number, line in enumerate(detections_path.read_text(encoding="utf-8").splitlines(), start=1):
+            if not line.strip():
+                continue
+            item = json.loads(line)
+            video_id = item.get("video_id")
+            if video_id not in expected_video_ids:
+                raise RuntimeError(f"Unexpected video_id in detections file at line {line_number}: {video_id!r}")
+            job_id = job_map[video_id]
+            rows.append((job_id, item["frame"], item["timestamp_sec"], item.get("track_id"),
+                item["class_id"], item["object_type"], item["class_name"], item["confidence"],
+                item["x1"], item["y1"], item["x2"], item["y2"]))
+            if len(rows) >= 2000:
                 con.executemany("""INSERT INTO detections
                 (job_id,frame,timestamp_sec,track_id,class_id,object_type,class_name,confidence,x1,y1,x2,y2)
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""", rows)
+                rows.clear()
+        if rows:
+            con.executemany("""INSERT INTO detections
+            (job_id,frame,timestamp_sec,track_id,class_id,object_type,class_name,confidence,x1,y1,x2,y2)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""", rows)
+
+    # Importing detections is not the end of the pipeline: render each successful
+    # video automatically from the original uploaded file and persisted rows.
+    from app.main import _render_annotated_video
+    for video_id, status in statuses.items():
+        if status["status"] == "completed":
+            try:
+                _render_annotated_video(job_map[video_id])
+            except Exception as exc:
+                with _db() as con:
+                    con.execute("UPDATE jobs SET error=? WHERE id=?",
+                                (f"Annotated video rendering failed: {exc}", job_map[video_id]))
+                raise RuntimeError(
+                    f"Detections imported for video_id={video_id}, but annotated MP4 rendering failed: {exc}"
+                ) from exc
+
     return completed, failed
 
 
@@ -131,7 +179,8 @@ def run_kaggle_batch(batch_id: str, videos: list[dict], job_map: dict[str, str])
             chunk = videos[index * chunk_size:(index + 1) * chunk_size]
             _set_batch(batch_id, current_chunk=index + 1)
             output = controller.submit_chunk(batch_id, index + 1, chunk)
-            completed, failed = _import_chunk(output, job_map)
+            expected_video_ids = {item["video_id"] for item in chunk}
+            completed, failed = _import_chunk(output, job_map, expected_video_ids)
             total_completed += completed
             total_failed += failed
             _set_batch(batch_id, completed_videos=total_completed, failed_videos=total_failed)
@@ -173,9 +222,9 @@ async def create_batch(background: BackgroundTasks, files: list[UploadFile] = Fi
             job_map[video_id] = job_id
             with _db() as con:
                 con.execute("""INSERT INTO jobs
-                (id,filename,status,created_at,completed_at,total_frames,processed_frames,detection_count,error)
-                VALUES (?,?,?, ?,NULL,0,0,0,NULL)""",
-                (job_id, filename, "queued", _now()))
+                (id,filename,status,created_at,completed_at,total_frames,processed_frames,detection_count,error,source_path)
+                VALUES (?,?,?, ?,NULL,0,0,0,NULL,?)""",
+                (job_id, filename, "queued", _now(), str(destination)))
     except Exception:
         for upload in files:
             await upload.close()
