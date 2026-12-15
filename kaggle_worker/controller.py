@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import time
 import uuid
+import contextlib
 from pathlib import Path
 
 from dotenv import dotenv_values
@@ -72,6 +73,38 @@ class KaggleBatchController:
             raise KaggleWorkerError((exc.stderr or exc.stdout or str(exc)).strip()) from exc
         return result.stdout.strip()
 
+    @contextlib.contextmanager
+    def _submission_lock(self):
+        """Serialize use of the shared Kaggle dataset and kernel across API processes."""
+        self.workdir.mkdir(parents=True, exist_ok=True)
+        lock_path = self.workdir / ".kaggle-submission.lock"
+        with lock_path.open("a+b") as lock_file:
+            lock_file.seek(0, os.SEEK_END)
+            if lock_file.tell() == 0:
+                lock_file.write(b"0")
+                lock_file.flush()
+            lock_file.seek(0)
+            if os.name == "nt":
+                import msvcrt
+                while True:
+                    try:
+                        msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK, 1)
+                        break
+                    except OSError:
+                        time.sleep(1)
+                try:
+                    yield
+                finally:
+                    lock_file.seek(0)
+                    msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+                try:
+                    yield
+                finally:
+                    fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
     def _stage_chunk(self, batch_id: str, chunk_index: int, videos: list[dict]) -> Path:
         stage = self.workdir / batch_id / f"chunk-{chunk_index:04d}"
         if stage.exists():
@@ -101,7 +134,36 @@ class KaggleBatchController:
             if not source.is_file():
                 raise KaggleWorkerError(f"Required model weights not found: {source}")
             shutil.copy2(source, stage / "models" / name)
-        (stage / "manifest.json").write_text(json.dumps({"batch_id": batch_id, "videos": manifest}, indent=2), encoding="utf-8")
+        manifest_path = stage / "manifest.json"
+        manifest_payload = {"batch_id": batch_id, "videos": manifest}
+        manifest_path.write_text(json.dumps(manifest_payload, indent=2), encoding="utf-8")
+
+        # Read back the exact file that will be uploaded; fail locally if staging
+        # accidentally contains another batch or a missing/misnamed video.
+        staged = json.loads(manifest_path.read_text(encoding="utf-8"))
+        expected = {item["video_id"]: item["filename"] for item in videos}
+        actual = {
+            item.get("video_id"): item.get("filename")
+            for item in staged.get("videos", [])
+        }
+        if staged.get("batch_id") != batch_id or actual != expected:
+            raise KaggleWorkerError(
+                f"Staged manifest identity mismatch: expected batch={batch_id}, "
+                f"videos={expected}; found batch={staged.get('batch_id')}, videos={actual}."
+            )
+        for item in staged["videos"]:
+            video_path = stage / item["relative_path"]
+            if not video_path.is_file():
+                raise KaggleWorkerError(
+                    f"Staged manifest references a missing video: {item['relative_path']}"
+                )
+            print(
+                f"[stage] batch={batch_id} video_id={item['video_id']} "
+                f"filename={item['filename']!r} bytes={video_path.stat().st_size}",
+                flush=True,
+            )
+        print(f"[stage] Verified manifest: {manifest_path}", flush=True)
+
         metadata = {
             "title": f"VISIONNEX batch {batch_id[:8]} chunk {chunk_index}",
             "id": self.dataset_slug,
@@ -111,6 +173,18 @@ class KaggleBatchController:
         return stage
 
     def submit_chunk(self, batch_id: str, chunk_index: int, videos: list[dict], progress: Callable[[dict], None] | None = None) -> Path:
+        # Dataset and kernel slugs are shared by every batch. Hold a cross-process
+        # lock from staging through output download so concurrent requests cannot
+        # overwrite the dataset or replace the running kernel mid-execution.
+        with self._submission_lock():
+            print(
+                f"[kaggle] Acquired shared dataset/kernel lock for batch={batch_id} "
+                f"chunk={chunk_index}",
+                flush=True,
+            )
+            return self._submit_chunk_locked(batch_id, chunk_index, videos, progress)
+
+    def _submit_chunk_locked(self, batch_id: str, chunk_index: int, videos: list[dict], progress: Callable[[dict], None] | None = None) -> Path:
         stage = self._stage_chunk(batch_id, chunk_index, videos)
         try:
             self._cli("datasets", "create", "-p", str(stage), "--dir-mode", "zip")
