@@ -21,6 +21,7 @@ export const api = {
   cameraStatus: (id, status) => request(`/api/v1/cameras/${encodeURIComponent(id)}/status?status=${encodeURIComponent(status)}`, { method: 'PATCH' }),
   summary: () => request('/api/v1/analytics/summary'),
   events: () => request('/api/v1/events'),
+  evaluateEvents: (jobId) => request(`/api/v1/events/evaluate/${encodeURIComponent(jobId)}`, { method: 'POST' }),
   updateEvent: (id, status) => request(`/api/v1/events/${encodeURIComponent(id)}/status?status=${encodeURIComponent(status)}`, { method: 'PATCH' }),
   upload: (file) => {
     const data = new FormData();
