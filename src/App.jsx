@@ -244,28 +244,28 @@ export default function App() {
             <path d="M0 36L180 0H365L0 185Z" fill="#7da26b" opacity=".2"/>
             <path d="M600 0H900V185L725 255L510 55Z" fill="#2e6548" opacity=".28"/>
             <path d="M0 318L235 420H0Z M900 310L690 420H900Z" fill="#254c3b" opacity=".25"/>
-            <!-- Concrete sidewalks and kerbs -->
+            {/* Concrete sidewalks and kerbs */}
             <path d="M0 0L900 0L900 72L0 420Z" fill="#d1d4ce" opacity=".95"/>
             <path d="M0 0L900 0L900 34L0 382Z" fill="#b8c2bd" opacity=".7"/>
             <path d="M0 420L900 70L900 130L160 420Z" fill="#c8cec8" opacity=".95"/>
             <path d="M0 420L900 70L900 92L0 420Z" fill="#aab8b2" opacity=".8"/>
-            <!-- Crossing road A: upper-left to lower-right -->
+            {/* Crossing road A: upper-left to lower-right */}
             <path d="M-90 58L45 -35L1000 366L855 475Z" fill="#1b2a30" opacity=".35"/>
             <path d="M-90 40L45 -48L1000 354L855 460Z" fill="url(#sceneRoad)" stroke="#899894" strokeWidth="5"/>
-            <!-- Crossing road B: lower-left to upper-right -->
+            {/* Crossing road B: lower-left to upper-right */}
             <path d="M-70 365L-8 455L980 -55L920 -145Z" fill="#1b2a30" opacity=".35"/>
             <path d="M-82 344L-18 434L998 -76L934 -166Z" fill="url(#sceneRoad)" stroke="#899894" strokeWidth="5"/>
-            <!-- Lane lines -->
+            {/* Lane lines */}
             <path d="M-35 229L930 636M-15 188L950 595" stroke="#dfe6dc" strokeWidth="3" strokeDasharray="22 22" opacity=".62"/>
             <path d="M-20 410L920 -62M-42 370L900 -100" stroke="#e6e8dc" strokeWidth="3" strokeDasharray="22 22" opacity=".62"/>
-            <!-- Crosswalks -->
+            {/* Crosswalks */}
             <g fill="#eef1e9" opacity=".82" transform="translate(405 205) rotate(23)">
               {Array.from({length:8},(_,i)=><rect key={i} x={-70+i*19} y="-54" width="11" height="108" rx="1"/>)}
             </g>
             <g fill="#eef1e9" opacity=".82" transform="translate(525 205) rotate(-27)">
               {Array.from({length:8},(_,i)=><rect key={i} x={-70+i*19} y="-54" width="11" height="108" rx="1"/>)}
             </g>
-            <!-- Traffic lights -->
+            {/* Traffic lights */}
             <g className="scene-signal" transform="translate(270 112) rotate(-25)">
               <path d="M0 20v42" stroke="#18272c" strokeWidth="6"/><rect x="-12" y="-20" width="24" height="48" rx="7" fill="#111d22" stroke="#b7c5bf" strokeWidth="2"/>
               <circle cx="0" cy="-9" r="5" fill="#ff655b"/><circle cx="0" cy="4" r="5" fill="#e5b64c"/><circle className="scene-green-light" cx="0" cy="17" r="5" fill="#43c77a"/>
@@ -274,7 +274,7 @@ export default function App() {
               <path d="M0 20v42" stroke="#18272c" strokeWidth="6"/><rect x="-12" y="-20" width="24" height="48" rx="7" fill="#111d22" stroke="#b7c5bf" strokeWidth="2"/>
               <circle cx="0" cy="-9" r="5" fill="#ff655b"/><circle cx="0" cy="4" r="5" fill="#e5b64c"/><circle className="scene-green-light" cx="0" cy="17" r="5" fill="#43c77a"/>
             </g>
-            <!-- Vehicles travel along the two crossing roads -->
+            {/* Vehicles travel along the two crossing roads */}
             <g className="scene-vehicle scene-vehicle-white" style={{color:"#edf1ed"}}>
               <use href="#sceneCar" transform="translate(0 0) rotate(23)"/>
               <animateMotion dur="12s" repeatCount="indefinite" path="M-100 8 L1000 405"/>
@@ -291,7 +291,7 @@ export default function App() {
               <use href="#sceneCar" transform="rotate(153)"/>
               <animateMotion dur="13s" begin="-8s" repeatCount="indefinite" path="M980 -110 L-80 420"/>
             </g>
-            <!-- Cyclist and pedestrians crossing -->
+            {/* Cyclist and pedestrians crossing */}
             <g className="scene-cyclist" transform="translate(420 270)">
               <animateMotion dur="9s" repeatCount="indefinite" path="M-170 45 L180 -45"/>
               <circle cx="-12" cy="8" r="13" fill="none" stroke="#d7e8e5" strokeWidth="3"/>
@@ -303,7 +303,7 @@ export default function App() {
               <animateMotion dur="10s" begin="-4s" repeatCount="indefinite" path="M-30 75 L75 -70"/>
               <circle cx="0" cy="-13" r="7" fill="#d8aa83"/><path d="M0-5L-2 18M-2 3L-15 15M-2 3L11 13M-2 18L-13 36M-2 18L12 34" stroke="#244b61" strokeWidth="8" strokeLinecap="round" fill="none"/>
             </g>
-            <!-- Computer vision tracking overlays -->
+            {/* Computer vision tracking overlays */}
             <g className="scene-tracking scene-track-yellow" fill="none" stroke="#f4cf48" strokeWidth="3">
               <path d="M92 55h42v-10m-42 10v42m0-42H82m52 0v-10m-42 52h42v10"/>
             </g>
@@ -313,7 +313,7 @@ export default function App() {
             <g className="scene-tracking scene-track-green" fill="none" stroke="#54db88" strokeWidth="3">
               <path d="M600 270h42v-10m-42 10v42m0-42h-10m52 0v-10m-42 52h42v10"/>
             </g>
-            <!-- Radar rings pulse around moving vehicles -->
+            {/* Radar rings pulse around moving vehicles */}
             <g className="scene-radar" fill="none" stroke="#bde8e8" strokeWidth="2" opacity=".7">
               <circle cx="0" cy="0" r="28"/><circle cx="0" cy="0" r="43"/>
               <animateMotion dur="12s" repeatCount="indefinite" path="M-100 8 L1000 405"/>
