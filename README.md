@@ -97,16 +97,21 @@ Open http://localhost:8000/docs. Upload authorized video using POST /api/v1/vide
 
 The documented Colab experiment processed 2,936 frames (97.87 seconds), with 7.47 average detection FPS and 64,251 tracked detection records. These are single-clip results, not accuracy metrics or verified unique-object counts. Full API runtime validation, labelled evaluation and integration testing remain necessary.
 
+### Optional Indian number plate recognition
+
+VISIONNEX can optionally run [subash9940/indian-number-plate-recognition](https://github.com/subash9940/indian-number-plate-recognition) on any **completed** video job while leaving the hybrid detector and Kaggle pipeline unchanged. Install the external repository, optional dependencies and pretrained weights according to [docs/indian_anpr.md](docs/indian_anpr.md). Choose a completed job in **Observed objects** and press **RUN INDIAN ANPR**, then use the exact plate search to view potential matches across registered cameras. These are unverified OCR matches, not confirmed cross-camera identities or timed journeys. No upstream code or model weights are committed to VISIONNEX.
+
 ### Next milestones
 
 - [ ] Controlled cross-camera research demonstration using staged or synthetic authorized footage and known ground truth.
+- [x] Optional Indian plate OCR adapter and candidate cross-camera plate search (requires external model installation; model not yet end-to-end validated).
 - [ ] Location-aware aggregate crowd analysis, heatmaps and configurable thresholds.
 - [ ] Traffic flow and congestion analytics.
 - [ ] Automatic event alerts and human review.
 - [ ] Expanded structured search and evidence clip retrieval.
 - [ ] Authentication, access controls, database migration and end-to-end evaluation.
 
-ANPR/OCR, traffic-light state recognition and vector search are pending. Track IDs are local to a video job and object type, not global identities. Use only authorized footage. See [hybrid detection architecture](docs/hybrid_detection_architecture.md) and [demo API documentation](docs/demo_api.md).
+Indian ANPR/OCR integration endpoints and browser controls are available as an **optional, manually started** feature; runtime model validation is pending. Traffic-light state recognition and vector search are pending. Setup and licensing: [Indian ANPR module](docs/indian_anpr.md). Track IDs are local to a video job and object type, not global identities. Use only authorized footage. See [hybrid detection architecture](docs/hybrid_detection_architecture.md) and [demo API documentation](docs/demo_api.md).
 
 
 ## Optional Kaggle GPU batch processing
