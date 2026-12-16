@@ -231,7 +231,7 @@ export default function App() {
   return <main className="vx live-app">
     <header className="top-dock">
       <a className="dock-brand" href="#overview"><span className="dock-mark"><Crosshair size={16}/></span><b>VISIONNEX</b></a>
-      <nav className="dock-nav"><a className="dock-item active" href="#overview">OVERVIEW</a><a className="dock-item" href="#ingestion">VIDEO INGESTION</a><a className="dock-item" href="#cameras">CAMERAS</a><a className="dock-item" href="#observations">OBSERVATIONS</a><a className="dock-item" href="#events">EVENTS</a></nav>
+      <nav className="dock-nav"><a className="dock-item active" href="#overview">OVERVIEW</a><a className="dock-item" href="#ingestion">VIDEO INGESTION</a><a className="dock-item" href="#cameras">CAMERAS</a><a className="dock-item" href="#observations">OBSERVATIONS</a><a className="dock-item" href="#anpr">INDIAN ANPR</a><a className="dock-item" href="#events">EVENTS</a></nav>
       <div className="dock-status"><span className={health === 'online' ? 'api-state online' : 'api-state'}><i/> API {health.toUpperCase()}</span><button onClick={loadDashboard}><RefreshCw size={13}/> REFRESH</button></div>
     </header>
 
@@ -447,7 +447,7 @@ export default function App() {
       </div>
 
       <section id="events" className="live-panel events-panel">
-        <div className="panel-heading"><div><small className="eyebrow">04 / EVENT REVIEW</small><h2>Event candidates</h2><p>Rule-generated candidates require human review; they are not confirmed incidents.</p></div><div className="event-actions"><span className="panel-tag">{events.length} RECORDS</span><button className="secondary-action" disabled={!activeJob} onClick={async () => { try { const result = await api.evaluateEvents(activeJob); setNotice(result.warning || 'Event candidates generated.'); await loadDashboard(); } catch (err) { setError(err.message); } }}>GENERATE CANDIDATES</button></div></div>
+        <div className="panel-heading"><div><small className="eyebrow">05 / EVENT REVIEW</small><h2>Event candidates</h2><p>Rule-generated candidates require human review; they are not confirmed incidents.</p></div><div className="event-actions"><span className="panel-tag">{events.length} RECORDS</span><button className="secondary-action" disabled={!activeJob} onClick={async () => { try { const result = await api.evaluateEvents(activeJob); setNotice(result.warning || 'Event candidates generated.'); await loadDashboard(); } catch (err) { setError(err.message); } }}>GENERATE CANDIDATES</button></div></div>
         <div className="event-list">{events.map((item)=><article key={item.id}><span className={'severity ' + item.severity.toLowerCase()}/><div><b>{pretty(item.event_type)}</b><p>{item.description}</p><small>{item.id} · {formatTime(item.created_at)} · {item.job_id || 'No linked job'}</small></div><span className="event-status">{item.status}</span>{item.status === 'OPEN' && <button onClick={async()=>{try{await api.updateEvent(item.id,'REVIEWED');await loadDashboard();}catch(err){setError(err.message);}}}>MARK REVIEWED <ChevronRight size={13}/></button>}</article>)}{!events.length&&<div className="empty-state">No event candidates have been generated yet.</div>}</div>
       </section>
             <footer className="live-footer"><Shield size={14}/> RESEARCH DEMONSTRATION · Process only footage you are authorized to use. Outputs are not authenticated evidence.</footer>
