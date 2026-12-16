@@ -412,3 +412,58 @@ body:has(.live-app){position:static!important}
  .live-app .hero-car{transform:translate(465px,275px) scale(1.12)}
  .live-app .hero-bike{transform:translate(525px,285px) scale(.78)}
 }
+
+
+/* Full-bleed hero: traffic animation is the hero background, not a side card. */
+.live-app .live-hero-cinematic{
+ position:relative!important;display:block!important;isolation:isolate;overflow:hidden;
+ min-height:420px!important;height:clamp(420px,42vw,560px);
+ padding:0!important;border-radius:18px;
+ background:#14232b!important;
+}
+.live-app .live-hero-cinematic .hero-traffic-scene{
+ position:absolute!important;inset:0!important;z-index:0;
+ width:100%!important;height:100%!important;min-width:0!important;
+ border-radius:inherit!important;box-shadow:none!important;
+}
+.live-app .live-hero-cinematic .hero-traffic-scene svg{
+ width:100%!important;height:100%!important;display:block;
+}
+.live-app .live-hero-cinematic .hero-scene-vignette{
+ background:linear-gradient(90deg,rgba(8,17,22,.88) 0%,rgba(8,17,22,.64) 30%,rgba(8,17,22,.12) 66%,rgba(8,17,22,.18) 100%),
+ linear-gradient(0deg,rgba(5,12,16,.62),transparent 36%,rgba(5,12,16,.16));
+}
+.live-app .live-hero-cinematic .hero-copy{
+ position:absolute!important;left:clamp(28px,5vw,72px);top:50%;
+ transform:translateY(-50%);z-index:3;
+ width:min(48%,640px);max-width:640px;padding:0;
+}
+.live-app .live-hero-cinematic .hero-copy .eyebrow{color:#e9b879}
+.live-app .live-hero-cinematic .hero-copy h1{
+ color:#fff!important;font-size:clamp(40px,5.2vw,76px)!important;
+ line-height:.96;letter-spacing:-.065em;text-shadow:0 3px 24px #0008;
+}
+.live-app .live-hero-cinematic .hero-copy h1 em{color:#c5d0c7!important}
+.live-app .live-hero-cinematic .hero-copy p{
+ max-width:540px;color:#e0e7e4!important;font-size:14px;
+ text-shadow:0 2px 12px #0009;
+}
+.live-app .live-hero-cinematic .hero-status{
+ position:absolute!important;right:22px!important;top:18px!important;z-index:5;
+ background:#0e1b20c9!important;color:#f4f5f1!important;
+ border:1px solid #ffffff35;backdrop-filter:blur(12px);
+}
+.live-app .live-hero-cinematic .hero-status small{color:#c2ceca!important}
+.live-app .live-hero-cinematic .hero-scene-caption{z-index:4}
+@media(max-width:1050px){
+ .live-app .live-hero-cinematic{height:460px!important;min-height:460px!important}
+ .live-app .live-hero-cinematic .hero-copy{width:min(65%,620px);left:30px}
+ .live-app .live-hero-cinematic .hero-copy h1{font-size:clamp(38px,6vw,64px)!important}
+}
+@media(max-width:650px){
+ .live-app .live-hero-cinematic{height:520px!important;min-height:520px!important}
+ .live-app .live-hero-cinematic .hero-copy{left:22px;right:22px;top:52%;width:auto;max-width:none}
+ .live-app .live-hero-cinematic .hero-copy h1{font-size:clamp(36px,10vw,52px)!important}
+ .live-app .live-hero-cinematic .hero-copy p{font-size:12px}
+ .live-app .live-hero-cinematic .hero-status{top:14px!important;right:14px!important}
+}
