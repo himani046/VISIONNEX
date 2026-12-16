@@ -26,3 +26,6 @@ dist/
 *.engine
 backend/models/
 backend/data/
+
+# Optional external Indian ANPR checkout (clone locally, do not vendor weights/code)
+third_party/indian-number-plate-recognition/
