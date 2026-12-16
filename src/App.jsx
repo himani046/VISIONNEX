@@ -39,6 +39,10 @@ export default function App() {
   const [registering, setRegistering] = useState(false);
   const [renderingVideo, setRenderingVideo] = useState(false);
   const [annotatedVideo, setAnnotatedVideo] = useState('');
+  const [anprResult, setAnprResult] = useState(null);
+  const [anprBusy, setAnprBusy] = useState(false);
+  const [plateQuery, setPlateQuery] = useState('');
+  const [plateMatches, setPlateMatches] = useState(null);
 
   const loadDashboard = useCallback(async () => {
     try {
@@ -107,6 +111,26 @@ export default function App() {
     const timer = window.setInterval(refreshBatch, 10000);
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [batch?.batch_id, batch?.id, loadDashboard]);
+
+  useEffect(() => {
+    if (!activeJob) {
+      setAnprResult(null);
+      return undefined;
+    }
+    let cancelled = false;
+    setAnprResult(null);
+    const refresh = async () => {
+      try {
+        const result = await api.anprJob(activeJob);
+        if (!cancelled) setAnprResult(result);
+      } catch (err) {
+        if (!cancelled) setAnprResult({ status: 'unavailable', error: err.message, items: [] });
+      }
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 4000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [activeJob]);
 
   const cameraPoints = useMemo(() => cameras.map((camera) => ({
     id: camera.id, name: camera.name, lat: camera.latitude, lng: camera.longitude,
@@ -366,6 +390,59 @@ export default function App() {
           <div className="observation-filters"><label><Search size={14}/><input placeholder="Search class, track ID or frame" value={searchText} onChange={(e)=>setSearchText(e.target.value)}/></label><select value={objectType} onChange={(e)=>setObjectType(e.target.value)}><option value="all">All objects</option><option value="vehicle">Vehicles</option><option value="person">People</option><option value="traffic_light">Traffic lights</option></select></div>
           <div className="observation-list">{visibleDetections.slice(0,100).map((item,index)=><article key={item.id || index}><div className="observation-icon"><CircleDot size={16}/></div><div><b>{item.class_name}</b><small>{pretty(item.object_type)} · Frame {item.frame} · {Number(item.timestamp_sec).toFixed(2)} sec</small></div><span className="confidence">{(item.confidence*100).toFixed(1)}%</span><span className="track-id">ID {item.track_id ?? '—'}</span></article>)}{!visibleDetections.length && <div className="empty-state">{activeJob ? 'No detections loaded for this job yet.' : 'Upload a video and select its processing job to view detections.'}</div>}</div>
           <small className="data-note">Track IDs are local to a single video job; they are not cross-camera identities.</small>
+        </section>
+        <section id="anpr" className="live-panel">
+          <div className="panel-heading">
+            <div><small className="eyebrow">04 / OPTIONAL INDIAN ANPR</small><h2>Number plate recognition</h2><p>Run pretrained Indian plate OCR on the selected completed video. Results are unverified.</p></div>
+            <span className="panel-tag">{anprResult?.items?.length || 0} PLATE READS</span>
+          </div>
+          <div className="job-picker">
+            <button type="button" className="secondary-action" disabled={!activeJob || job?.status !== 'completed' || anprBusy || ['queued','processing'].includes(anprResult?.status)} onClick={async () => {
+              setAnprBusy(true); setError('');
+              try {
+                await api.runIndianAnpr(activeJob);
+                setAnprResult((prev) => ({ ...prev, status: 'queued', items: prev?.items || [] }));
+                setNotice('Indian ANPR queued for the selected video. Existing camera playback is unaffected.');
+              } catch (err) { setError(err.message || 'Could not start ANPR.'); }
+              finally { setAnprBusy(false); }
+            }}>{anprBusy ? 'STARTING…' : 'RUN INDIAN ANPR'}</button>
+            <small>Selected job: {job?.filename || 'Choose a video above'} · OCR: {anprResult?.status || 'not started'}</small>
+          </div>
+          {anprResult?.error && <p className="job-error">{anprResult.error}</p>}
+          <div className="observation-list">
+            {(anprResult?.items || []).map((item, index) =>
+              <article key={item.track_id ?? index}>
+                <div className="observation-icon"><Camera size={16}/></div>
+                <div><b>{item.plate_text}</b><small>Local plate track {item.track_id} · {item.votes} OCR votes · {item.valid_format ? 'Pattern valid' : 'Format uncertain'}</small></div>
+                <span className="confidence">{(Number(item.confidence) * 100).toFixed(1)}%</span>
+              </article>
+            )}
+            {anprResult?.status === 'completed' && !anprResult.items?.length &&
+              <div className="empty-state">ANPR completed but no plates were read from this video.</div>}
+            {!['completed','queued','processing'].includes(anprResult?.status) && !anprResult?.error &&
+              <div className="empty-state">Select a completed video and run ANPR to read its Indian number plates.</div>}
+          </div>
+          <div className="job-picker">
+            <label>SEARCH PLATE ACROSS CAMERA VIDEOS
+              <input type="text" placeholder="e.g. TN09AB1234" value={plateQuery} onChange={(e) => setPlateQuery(e.target.value.toUpperCase())} maxLength={20}/>
+            </label>
+            <button type="button" className="secondary-action" disabled={plateQuery.replace(/[^A-Z0-9]/gi,'').length < 4} onClick={async () => {
+              setError(''); setPlateMatches(null);
+              try { setPlateMatches(await api.searchIndianPlate(plateQuery)); }
+              catch (err) { setError(err.message || 'Plate lookup failed.'); }
+            }}><Search size={14}/> FIND MATCHES</button>
+          </div>
+          {plateMatches && <div className="observation-list">
+            {(plateMatches.items || []).map((item, index) =>
+              <article key={item.job_id + ':' + item.track_id + ':' + index}>
+                <div className="observation-icon"><MapPin size={16}/></div>
+                <div><b>{item.plate_text} · {item.camera_name || 'Unassigned camera'}</b><small>{item.camera_location || 'No camera location'} · {item.filename} · {item.votes} OCR votes</small></div>
+                <button type="button" className="secondary-action" onClick={() => selectJob(item.job_id)}>VIEW VIDEO</button>
+              </article>
+            )}
+            {!plateMatches.items?.length && <div className="empty-state">No exact valid-format OCR matches found.</div>}
+          </div>}
+          <small className="data-note">OCR matches are candidate observations, not verified vehicle identities. Plate-local tracks and upload dates do not establish travel routes or passage times. Use authorized footage only.</small>
         </section>
       </div>
 
