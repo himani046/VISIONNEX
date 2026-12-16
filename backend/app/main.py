@@ -6,6 +6,7 @@ import logging
 import os
 import shutil
 import sqlite3
+import subprocess
 import threading
 import time
 import uuid
@@ -523,7 +524,34 @@ def _render_annotated_video(job_id: str) -> Path:
     if frame_index == 0 or not temporary_path.exists() or temporary_path.stat().st_size == 0:
         temporary_path.unlink(missing_ok=True)
         raise HTTPException(500, "Annotated video rendering produced no frames.")
-    temporary_path.replace(output_path)
+    # OpenCV's mp4v output is not reliably playable in Chromium browsers.
+    # Re-encode to H.264 + yuv420p and move the MP4 index to the front for web playback.
+    encoded_path = output_path.with_name(output_path.stem + ".h264.tmp.mp4")
+    try:
+        import imageio_ffmpeg
+
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+        subprocess.run(
+            [
+                ffmpeg, "-y", "-i", str(temporary_path),
+                "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "23",
+                "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+                str(encoded_path),
+            ],
+            check=True, capture_output=True, text=True,
+        )
+        if not encoded_path.exists() or encoded_path.stat().st_size == 0:
+            raise RuntimeError("H.264 encoder produced an empty file.")
+        encoded_path.replace(output_path)
+    except Exception as exc:
+        encoded_path.unlink(missing_ok=True)
+        temporary_path.unlink(missing_ok=True)
+        raise HTTPException(
+            500,
+            f"Could not encode browser-compatible H.264 video: {exc}",
+        ) from exc
+    temporary_path.unlink(missing_ok=True)
     return output_path
 
 
@@ -545,7 +573,15 @@ def get_annotated_video(job_id: str) -> FileResponse:
     output_path = ROOT / "rendered" / f"{job_id}_annotated.mp4"
     if not output_path.exists():
         raise HTTPException(404, "Annotated video has not been generated yet.")
-    return FileResponse(output_path, media_type="video/mp4", filename=output_path.name)
+    return FileResponse(
+        output_path,
+        media_type="video/mp4",
+        headers={
+            "Content-Disposition": f'inline; filename="{output_path.name}"',
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.get("/api/v1/jobs/{job_id}/detections")
