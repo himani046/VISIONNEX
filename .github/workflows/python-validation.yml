@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install test dependencies
-        run: python -m pip install --upgrade pip pandas pytest
+        run: python -m pip install --upgrade pip pandas pytest 'fastapi>=0.115,<1.0'
       - name: Compile backend and scripts
         run: python -m compileall -q backend scripts
       - name: Run post-processing tests
