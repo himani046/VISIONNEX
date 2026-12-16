@@ -200,6 +200,7 @@ export default function App() {
   const totalDetections = summary?.detections_by_type?.reduce((sum, item) => sum + item.records, 0) ?? 0;
   const completedFootageJobs = jobs.filter((item) =>
     String(item.status || '').toLowerCase() === 'completed' &&
+    !item.cancel_requested &&
     (footageCameraFilter === 'all' || item.camera_id === footageCameraFilter)
   );
 
@@ -210,8 +211,7 @@ export default function App() {
       <div className="dock-status"><span className={health === 'online' ? 'api-state online' : 'api-state'}><i/> API {health.toUpperCase()}</span><button onClick={loadDashboard}><RefreshCw size={13}/> REFRESH</button></div>
     </header>
 
-    <div className="live-shell">
-      <aside className={'footage-sidebar footage-library-top ' + (footageSidebarOpen ? 'is-open' : 'is-collapsed')} aria-label="Completed footage library">
+    <aside className={'footage-sidebar footage-library-top ' + (footageSidebarOpen ? 'is-open' : 'is-collapsed')} aria-label="Completed footage library">
         <div className="footage-sidebar-head">
           {footageSidebarOpen && <div><small className="eyebrow">FOOTAGE LIBRARY</small><h2>Camera folders</h2><p>{completedFootageJobs.length} completed video records</p></div>}
           <button type="button" aria-label={footageSidebarOpen ? 'Collapse footage library' : 'Expand footage library'} title={footageSidebarOpen ? 'Collapse footage library' : 'Expand footage library'} onClick={() => setFootageSidebarOpen((value) => !value)}><ChevronRight size={16} className={footageSidebarOpen ? 'sidebar-chevron open' : 'sidebar-chevron'}/></button>
@@ -244,6 +244,8 @@ export default function App() {
           </div>
         </div>}
       </aside>
+    <div className="live-shell">
+
       <section id="overview" className="live-hero">
         <div><small className="eyebrow">VIDEO INTELLIGENCE / RESEARCH DEMO</small><h1>See the network.<br/><em>Understand the movement.</em></h1><p>Upload authorized footage, run the hybrid detection pipeline and inspect the observations persisted by VISIONNEX.</p></div>
         <div className="hero-status"><span><i/> {health === 'online' ? 'BACKEND CONNECTED' : 'BACKEND DISCONNECTED'}</span><small>{api.baseUrl}</small></div>
