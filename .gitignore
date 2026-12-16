@@ -29,3 +29,9 @@ backend/data/
 
 # Optional external Indian ANPR checkout (clone locally, do not vendor weights/code)
 third_party/indian-number-plate-recognition/
+
+# Local accident demo checkout and databases
+/Accident-Detector-Python/
+*.db
+*.sqlite
+*.sqlite3
