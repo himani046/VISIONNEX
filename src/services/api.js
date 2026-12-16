@@ -43,4 +43,7 @@ export const api = {
   createAnnotatedVideo: (id) => request(`/api/v1/jobs/${encodeURIComponent(id)}/annotated-video`, { method: 'POST' }),
   annotatedVideoUrl: (id) => `${API_BASE}/api/v1/jobs/${encodeURIComponent(id)}/annotated-video`,
   search: (params) => request(`/api/v1/search?${new URLSearchParams(params)}`),
+  anprJob: (id) => request(`/api/v1/anpr/jobs/${encodeURIComponent(id)}`),
+  runIndianAnpr: (id) => request(`/api/v1/anpr/jobs/${encodeURIComponent(id)}/run`, { method: 'POST' }),
+  searchIndianPlate: (plate) => request(`/api/v1/anpr/plates?${new URLSearchParams({ plate_text: plate })}`),
 };
