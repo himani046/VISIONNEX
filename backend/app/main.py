@@ -66,6 +66,8 @@ app = FastAPI(
 app.include_router(demo_router)
 from app.kaggle_api import router as kaggle_router  # noqa: E402
 app.include_router(kaggle_router)
+from app.anpr_api import router as anpr_router  # noqa: E402
+app.include_router(anpr_router)
 
 app.add_middleware(
     CORSMiddleware,
