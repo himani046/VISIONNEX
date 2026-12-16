@@ -1,0 +1,3 @@
+[submodule "overseer"]
+	path = overseer
+	url = https://github.com/emreyvz/overseer.git
