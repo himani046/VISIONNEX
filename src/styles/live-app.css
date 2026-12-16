@@ -546,3 +546,19 @@ body:has(.live-app){position:static!important}
 .live-app .live-hero-cinematic .hero-copy h1 em{
  color:#ffffff!important;
 }
+
+
+/* Browser-native fullscreen support for both footage players. */
+.live-app .annotated-video-preview video,
+.live-app .camera-feed-video{
+ display:block;width:100%;background:#050807;object-fit:contain;
+}
+.live-app .annotated-video-preview video:fullscreen,
+.live-app .camera-feed-video:fullscreen{
+ width:100vw;height:100vh;max-height:100vh;aspect-ratio:auto;
+ object-fit:contain;border-radius:0;background:#000;
+}
+.live-app .annotated-video-preview video::-webkit-media-controls,
+.live-app .camera-feed-video::-webkit-media-controls{
+ display:flex;
+}
