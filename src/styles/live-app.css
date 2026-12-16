@@ -296,3 +296,31 @@ body:has(.live-app){position:static!important}
  }
  .live-app>.footage-library-top{max-height:520px}
 }
+
+
+/* Dashboard composition: content on the left, completed footage as a right sidebar. */
+.live-app>.dashboard-frame{
+ width:min(1800px,100%);margin:0 auto;padding:18px clamp(14px,2.4vw,36px) 36px;
+ display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start;
+}
+.live-app>.dashboard-frame>.live-shell{
+ width:100%;max-width:none;margin:0;padding:0;min-width:0;
+}
+.live-app>.dashboard-frame>.footage-sidebar{
+ position:sticky;top:74px;width:100%;max-height:calc(100vh - 90px);
+ min-height:360px;margin:0;display:flex;flex-direction:column;
+}
+.live-app>.dashboard-frame>.footage-sidebar.is-collapsed{
+ width:48px;min-height:100px;justify-self:end;
+}
+.live-app>.dashboard-frame>.footage-sidebar .camera-feed-library{min-height:0;display:flex;flex:1;flex-direction:column}
+.live-app>.dashboard-frame>.footage-sidebar .camera-feed-list{grid-template-columns:1fr;max-height:calc(100vh - 230px);overflow:auto}
+@media(max-width:1050px){
+ .live-app>.dashboard-frame{grid-template-columns:minmax(0,1fr) 330px;padding-left:14px;padding-right:14px;gap:12px}
+}
+@media(max-width:760px){
+ .live-app>.dashboard-frame{grid-template-columns:1fr;padding:12px 10px 26px}
+ .live-app>.dashboard-frame>.footage-sidebar{position:relative;top:auto;max-height:560px;min-height:0;grid-row:1}
+ .live-app>.dashboard-frame>.footage-sidebar.is-collapsed{width:100%;min-height:0}
+ .live-app>.dashboard-frame>.footage-sidebar .camera-feed-list{max-height:420px}
+}
