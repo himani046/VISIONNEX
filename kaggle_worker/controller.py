@@ -299,6 +299,17 @@ class KaggleBatchController:
             flush=True,
         )
         kernel_dir = self.repo_root / "kaggle_worker" / "kernel"
+        # Ship an independent expectation marker with this kernel execution.
+        # The worker compares it with the mounted dataset BEFORE loading models,
+        # so a stale Kaggle dataset version cannot consume GPU time or be accepted.
+        expected_marker = {
+            "batch_id": batch_id,
+            "chunk_index": chunk_index,
+            "video_ids": sorted(item["video_id"] for item in videos),
+        }
+        (kernel_dir / "expected_batch.json").write_text(
+            json.dumps(expected_marker, indent=2), encoding="utf-8"
+        )
         metadata_path = kernel_dir / "kernel-metadata.json"
         metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
         metadata["id"] = self.kernel_slug
