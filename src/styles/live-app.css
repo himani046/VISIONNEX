@@ -540,3 +540,9 @@ body:has(.live-app){position:static!important}
 .live-app .live-hero-cinematic .hero-copy p{
  color:var(--vx-green)!important;
 }
+
+
+/* Keep the second hero headline line white as requested. */
+.live-app .live-hero-cinematic .hero-copy h1 em{
+ color:#ffffff!important;
+}
