@@ -207,7 +207,7 @@ export default function App() {
   return <main className="vx live-app">
     <header className="top-dock">
       <a className="dock-brand" href="#overview"><span className="dock-mark"><Crosshair size={16}/></span><b>VISIONNEX</b></a>
-      <nav className="dock-nav"><a className="dock-item active" href="#overview">OVERVIEW</a><a className="dock-item" href="#ingestion">VIDEO INGESTION</a><a className="dock-item" href="#cameras">CAMERAS</a><a className="dock-item" href="#observations">OBSERVATIONS</a><a className="dock-item" href="#events">EVENTS</a></nav>
+      <nav className="dock-nav"><a className="dock-item active" href="#overview">OVERVIEW</a><a className="dock-item" href="#ingestion">VIDEO INGESTION</a><a className="dock-item" href="#cameras">CAMERAS</a><a className="dock-item" href="#observations">OBSERVATIONS</a><a className="dock-item" href="#events">EVENTS</a><a className="dock-item" href="/owner">OWNER PORTAL</a><a className="dock-item" href="/police">POLICE PORTAL</a></nav>
       <div className="dock-status"><span className={health === 'online' ? 'api-state online' : 'api-state'}><i/> API {health.toUpperCase()}</span><button onClick={loadDashboard}><RefreshCw size={13}/> REFRESH</button></div>
     </header>
 
