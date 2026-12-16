@@ -298,6 +298,26 @@ class KaggleBatchController:
                 raise KaggleWorkerError(f"Kaggle rejected dataset publication for batch={batch_id}: {last_state}")
             time.sleep(15)
         raise KaggleWorkerError(f"Timed out waiting for Kaggle to publish a new dataset version for batch={batch_id}. Previous version={previous_version}; last state={last_state}.")
+    @staticmethod
+    def _parse_kernel_status(output: str) -> str:
+        """Normalize Kaggle CLI status output across plain-text and JSON formats."""
+        raw = output.strip()
+        if not raw:
+            return ""
+        try:
+            payload = json.loads(raw)
+        except json.JSONDecodeError:
+            payload = None
+        if isinstance(payload, dict):
+            for key in ("status", "kernel_status", "state"):
+                value = payload.get(key)
+                if value is not None:
+                    return str(value).strip().strip("\"'").upper()
+        token = raw.splitlines()[-1].strip().rstrip(".,; ").strip("\"'")
+        if "." in token:
+            token = token.rsplit(".", 1)[-1]
+        return token.strip().strip("\"'").upper()
+
     def _submit_chunk_locked(self, batch_id: str, chunk_index: int, videos: list[dict], progress: Callable[[dict], None] | None = None) -> Path:
         stage = self._stage_chunk(batch_id, chunk_index, videos)
         # The dataset slug is intentionally shared, but its CONTENTS must be
@@ -380,8 +400,7 @@ class KaggleBatchController:
         terminal_output = None
         while time.time() < launch_deadline:
             output = self._cli("kernels", "status", self.kernel_slug)
-            status_lines = output.strip().splitlines()
-            status_token = status_lines[-1].rsplit(".", 1)[-1].strip().upper() if status_lines else ""
+            status_token = self._parse_kernel_status(output)
             if progress:
                 progress({
                     "batch_id": batch_id, "chunk_index": chunk_index,
@@ -394,8 +413,15 @@ class KaggleBatchController:
                     flush=True,
                 )
                 break
-            # COMPLETE/CANCEL/ERROR before observing this run start can belong to
-            # the previous execution. Keep polling; never download its artifacts.
+            # A terminal ERROR after this push is a real execution failure;
+            # do not wait 15 minutes or misclassify it as the previous run.
+            if status_token in {"ERROR", "FAILED", "FAILURE"}:
+                raise KaggleWorkerError(
+                    f"New Kaggle execution entered {status_token} before startup "
+                    f"could be confirmed for batch={batch_id}: {output}"
+                )
+            # Other terminal states before observing startup may belong to the
+            # previous execution. Keep polling; never download its artifacts.
             print(
                 f"[kaggle] Waiting for new execution to start; current status="
                 f"{status_token or output!r} batch={batch_id}",
@@ -412,8 +438,7 @@ class KaggleBatchController:
         deadline = time.time() + 60 * 60 * 6
         while time.time() < deadline:
             output = self._cli("kernels", "status", self.kernel_slug)
-            status_lines = output.strip().splitlines()
-            status_token = status_lines[-1].rsplit(".", 1)[-1].strip().upper() if status_lines else ""
+            status_token = self._parse_kernel_status(output)
             if progress:
                 progress({"batch_id": batch_id, "chunk_index": chunk_index, "kaggle_status": output})
             if status_token in {"COMPLETE", "COMPLETED", "SUCCESS", "SUCCEEDED"}:
