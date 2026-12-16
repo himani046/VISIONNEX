@@ -71,11 +71,42 @@ Open http://localhost:8000/docs. Upload authorized video using POST /api/v1/vide
 
 ## Implementation status
 
-**Implemented prototype:** video-file upload, OpenCV decoding, typed SQLite detection persistence, job status/progress, REST endpoints and WebSocket progress updates. The hybrid UVH-26 DAMO + YOLO26x detector, vehicle NMS and independent ByteTrack pipeline were validated in Colab; their native-checkpoint backend integration is now committed, with runtime validation on the API still pending. Offline analysis includes track-level class stabilization, the manually verified correction for vehicle Track 113, and operational vehicle-category mapping.
+**As of 16 December 2026:** AI detection and tracking foundation implemented; downstream intelligence modules are partially implemented or pending. This is a research prototype, not a production-ready system.
 
-**Not implemented yet:** RTSP camera ingestion, camera registration/geo-tagging, crowd density analytics, cross-camera Re-ID, ANPR/OCR, traffic-event rules, traffic-signal state recognition, vector search, evidence clip retrieval, authentication, audit trail and evidence chain-of-custody. Track IDs are local to one video job and must not be interpreted as cross-camera identities.
+| Synopsis module | Status | Current implementation / remaining work |
+|---|---|---|
+| Camera registration and geo-tagging | Prototype implemented | Camera IDs, coordinates, status, Leaflet map and video association; live connectivity remains. |
+| Video collection and processing | Prototype implemented | Recorded uploads, OpenCV, local inference, Kaggle GPU batches, SQLite and job progress; RTSP and full runtime validation remain. |
+| Traffic intelligence | Partial | Vehicle detection, local ByteTrack and summary statistics; flow, occupancy and congestion remain. |
+| Smart crowd intelligence | Partial | Person detection and threshold-based event candidates; location-aware thresholds and density heatmaps remain. |
+| Cross-camera intelligence | Pending | Controlled research evaluation with staged or synthetic footage and known ground truth remains. |
+| Real-time event intelligence | Partial | Heuristic event candidates and review status; automatic alerts and validation remain. |
+| Intelligent video search | Partial | Job, object, class, local track, confidence and timestamp filters; expanded retrieval remains. |
+| Evidence retrieval | Partial | Annotated MP4 generation, H.264 playback and download; relevant clip extraction and integrity auditing remain. |
+| Central dashboard | Prototype implemented | React interface, camera map, uploads, observations and video playback. |
+| Security and deployment | Pending | Authentication, authorization, audit logs, retention controls and PostgreSQL/PostGIS migration. |
 
-All outputs are research/demo results. Use only footage and datasets you are authorized to process; this prototype is not a certified surveillance or evidentiary system.
+### Completed technical foundation
+
+- Native UVH-26 DAMO-YOLO-L (14 vehicle classes), YOLO26x person and traffic-light detection, vehicle NMS and independent ByteTrack streams.
+- Track-level class stabilization and eight operational vehicle categories.
+- Local and optional Kaggle GPU processing, REST APIs, backend WebSocket progress and SQLite persistence.
+- Annotated-video rendering and browser-compatible H.264 encoding.
+
+### Validation status
+
+The documented Colab experiment processed 2,936 frames (97.87 seconds), with 7.47 average detection FPS and 64,251 tracked detection records. These are single-clip results, not accuracy metrics or verified unique-object counts. Full API runtime validation, labelled evaluation and integration testing remain necessary.
+
+### Next milestones
+
+- [ ] Controlled cross-camera research demonstration using staged or synthetic authorized footage and known ground truth.
+- [ ] Location-aware aggregate crowd analysis, heatmaps and configurable thresholds.
+- [ ] Traffic flow and congestion analytics.
+- [ ] Automatic event alerts and human review.
+- [ ] Expanded structured search and evidence clip retrieval.
+- [ ] Authentication, access controls, database migration and end-to-end evaluation.
+
+ANPR/OCR, traffic-light state recognition and vector search are pending. Track IDs are local to a video job and object type, not global identities. Use only authorized footage. See [hybrid detection architecture](docs/hybrid_detection_architecture.md) and [demo API documentation](docs/demo_api.md).
 
 
 ## Optional Kaggle GPU batch processing
