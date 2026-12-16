@@ -1,0 +1,8 @@
+# Optional dependencies for Indian ANPR only. Install after backend/requirements.txt.
+# Requires a compatible PyTorch/torchvision build on the inference host.
+transformers>=4.44,<5
+huggingface-hub>=0.25,<1.0
+sentencepiece>=0.2
+protobuf>=4
+pillow>=10
+# torch, torchvision, ultralytics, OpenCV and pandas are supplied by the existing backend environment.
