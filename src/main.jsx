@@ -1,1 +1,10 @@
-import React from 'react';import ReactDOM from 'react-dom/client';import 'leaflet/dist/leaflet.css';import './styles/command.css';import App from './App.jsx';ReactDOM.createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>);
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import 'leaflet/dist/leaflet.css';
+import './styles/command.css';
+import App from './App.jsx';
+import PortalRouter from './PortalRouter.jsx';
+import './features/police-portal.css';
+const path=window.location.pathname;
+const portal=(path==='/owner'||path==='/police') ? <PortalRouter/> : <App/>;
+ReactDOM.createRoot(document.getElementById('root')).render(<React.StrictMode>{portal}</React.StrictMode>);
