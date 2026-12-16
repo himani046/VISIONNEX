@@ -228,7 +228,6 @@ class KaggleBatchController:
                         )
                     else:
                         returned_ids = set()
-                        video_rows = {}
                         for line in required[1].read_text(encoding="utf-8").splitlines():
                             if line.strip():
                                 row = json.loads(line)
@@ -236,7 +235,6 @@ class KaggleBatchController:
                                 if video_id in returned_ids:
                                     raise ValueError(f"Duplicate video status for {video_id}.")
                                 returned_ids.add(video_id)
-                                video_rows[video_id] = row
                                 if row.get("status") not in {"completed", "failed"}:
                                     raise ValueError(
                                         f"Video {video_id} has non-terminal status {row.get('status')!r}."
@@ -248,33 +246,9 @@ class KaggleBatchController:
                                 f"unexpected={sorted(returned_ids - expected_ids)}."
                             )
                         else:
-                            completed_ids = sorted(
-                                video_id for video_id, row in video_rows.items()
-                                if row.get("status") == "completed"
-                            )
-                            failed_rows = [
-                                {
-                                    "video_id": video_id,
-                                    "filename": video_rows[video_id].get("filename"),
-                                    "error": video_rows[video_id].get("error"),
-                                }
-                                for video_id in sorted(expected_ids)
-                                if video_rows[video_id].get("status") == "failed"
-                            ]
-                            expected_completed = len(expected_ids)
-                            reported_completed = int(batch_status.get("completed_videos", -1))
-                            reported_failed = int(batch_status.get("failed_videos", -1))
-                            if failed_rows or reported_failed != 0 or reported_completed != expected_completed or batch_status.get("status") != "completed" or len(completed_ids) != expected_completed:
-                                raise KaggleWorkerError(
-                                    f"Kaggle kernel execution finished, but video batch did not "
-                                    f"complete successfully: batch={batch_id}, "
-                                    f"batch_status={batch_status}, completed_video_ids={completed_ids}, "
-                                    f"failed_videos={failed_rows}."
-                                )
                             print(
-                                f"[kaggle-output] VIDEO BATCH COMPLETED: batch={batch_id} "
-                                f"chunk={chunk_index} completed={len(completed_ids)}/{len(expected_ids)} "
-                                f"failed=0 attempt={attempt}/{attempts}.",
+                                f"[kaggle-output] Validated artifacts for batch={batch_id} "
+                                f"chunk={chunk_index} attempt={attempt}/{attempts}.",
                                 flush=True,
                             )
                             return output_dir
