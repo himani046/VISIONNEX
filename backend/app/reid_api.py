@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import uuid
+from datetime import datetime, timezone
 from collections import defaultdict
 from contextlib import contextmanager
 from pathlib import Path
@@ -259,7 +260,7 @@ def confirm_link(payload: ConfirmLinkRequest, x_police_key: str | None = Header(
         global_id = global_ids[0] if global_ids else f"{'VEH' if payload.object_type == 'vehicle' else 'PER'}-{uuid.uuid4().hex[:10].upper()}"
         for old_id in global_ids[1:]:
             db.execute("UPDATE reid_links SET global_id=? WHERE global_id=?", (global_id, old_id))
-        now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         for job_id, camera_id, track_id in (
             (payload.source_job_id, a["camera_id"], payload.source_track_id),
             (payload.target_job_id, b["camera_id"], payload.target_track_id),
