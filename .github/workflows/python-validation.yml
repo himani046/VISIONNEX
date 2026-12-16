@@ -19,7 +19,7 @@ jobs:
       - name: Compile backend and scripts
         run: python -m compileall -q backend scripts
       - name: Run post-processing tests
-        run: pytest -q tests
+        run: python -m pytest -q tests
 
       - name: Install Node.js for React verification
         uses: actions/setup-node@v4
