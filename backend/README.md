@@ -20,6 +20,9 @@ The DAMO checkpoint is loaded natively. This backend does not require an ONNX/Te
 - GET /api/v1/jobs/{job_id} — inference job status
 - GET /api/v1/jobs/{job_id}/detections — paginated detections
 - WS /ws/jobs/{job_id} — job progress updates
+- POST /api/v1/reid/candidates — rank cross-camera vehicle/person track candidates
+- POST /api/v1/reid/links — operator-confirm a cross-camera identity link and assign a global ID
+- GET /api/v1/reid/identities — list confirmed global identities
 
 ## Setup (from repository root)
 

@@ -58,6 +58,7 @@ DB_PATH = ROOT / "visionnex.sqlite3"
 os.environ["VISIONNEX_STORAGE_DIR"] = str(ROOT)
 from app.demo_api import router as demo_router  # noqa: E402
 from app.portal_api import router as portal_router  # noqa: E402
+from app.reid_api import router as reid_router  # noqa: E402
 
 app = FastAPI(
     title="VISIONNEX API",
@@ -66,6 +67,7 @@ app = FastAPI(
 )
 app.include_router(demo_router)
 app.include_router(portal_router)
+app.include_router(reid_router)
 from app.kaggle_api import router as kaggle_router  # noqa: E402
 app.include_router(kaggle_router)
 
