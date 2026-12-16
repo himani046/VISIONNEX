@@ -88,7 +88,8 @@ async def upload(kind: str, request: Request, threshold: float = 0.5):
 async def observe(source_id: str, threshold: float = 0.5):
     import asyncio
     import numpy as np
-    from . import app as bridge
+    from importlib import import_module
+    bridge = import_module('.app', __package__)
     if not 0.1 <= threshold <= 0.95:
         raise HTTPException(400, "Invalid threshold")
     if not lock.acquire(blocking=False):
