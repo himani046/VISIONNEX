@@ -7,6 +7,7 @@ Kaggle CLI profile and never from frontend input.
 from __future__ import annotations
 
 import json
+import hashlib
 import os
 import shutil
 import subprocess
@@ -374,13 +375,23 @@ class KaggleBatchController:
             raise KaggleWorkerError(
                 "Kaggle worker template must contain exactly one EXPECTED_BATCH placeholder."
             )
-        worker_path.write_text(
-            worker_source.replace(
-                placeholder,
-                f"EXPECTED_BATCH = json.loads({json.dumps(expected_literal)})",
-            ),
-            encoding="utf-8",
+        submitted_worker = worker_source.replace(
+            placeholder,
+            f"EXPECTED_BATCH = json.loads({json.dumps(expected_literal)})",
         )
+        if "expected_batch.json" in submitted_worker or placeholder in submitted_worker:
+            raise KaggleWorkerError(
+                "Refusing to push stale worker source: expected batch identity "
+                "must be embedded directly in worker.py."
+            )
+        expected_assignment = f"EXPECTED_BATCH = json.loads({json.dumps(expected_literal)})"
+        if submitted_worker.count(expected_assignment) != 1:
+            raise KaggleWorkerError(
+                "Generated Kaggle worker does not contain exactly one embedded "
+                "expected-batch identity."
+            )
+        worker_path.write_text(submitted_worker, encoding="utf-8")
+        worker_sha256 = hashlib.sha256(worker_path.read_bytes()).hexdigest()
         metadata_path = kernel_dir / "kernel-metadata.json"
         metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
         metadata["id"] = self.kernel_slug
@@ -389,7 +400,18 @@ class KaggleBatchController:
         metadata["dataset_sources"] = [self.dataset_slug]
         metadata["enable_gpu"] = True
         metadata["enable_internet"] = True
+        if metadata.get("code_file") != "worker.py" or metadata.get("dataset_sources") != [self.dataset_slug]:
+            raise KaggleWorkerError(
+                "Refusing to push Kaggle kernel: code_file or dataset_sources "
+                "does not match the validated batch submission."
+            )
         metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+        print(
+            f"[kaggle-kernel] Verified submission source=worker.py sha256={worker_sha256} "
+            f"batch={batch_id} chunk={chunk_index} videos={len(videos)} "
+            f"dataset={self.dataset_slug} version={published_version}",
+            flush=True,
+        )
         push_output = self._cli("kernels", "push", "-p", str(kernel_dir), "--accelerator", self.accelerator)
         print(f"[kaggle] Pushed worker kernel {self.kernel_slug}: {push_output}", flush=True)
         # A shared kernel slug can briefly report the PREVIOUS run's terminal
