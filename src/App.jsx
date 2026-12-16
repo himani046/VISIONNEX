@@ -215,8 +215,59 @@ export default function App() {
     <div className="dashboard-frame">
     <div className="live-shell">
 
-      <section id="overview" className="live-hero">
-        <div><small className="eyebrow">VIDEO INTELLIGENCE / RESEARCH DEMO</small><h1>See the network.<br/><em>Understand the movement.</em></h1><p>Upload authorized footage, run the hybrid detection pipeline and inspect the observations persisted by VISIONNEX.</p></div>
+      <section id="overview" className="live-hero live-hero-cinematic">
+        <div className="hero-copy"><small className="eyebrow">VIDEO INTELLIGENCE / RESEARCH DEMO</small><h1>See the network.<br/><em>Understand the movement.</em></h1><p>Upload authorized footage, run the hybrid detection pipeline and inspect the observations persisted by VISIONNEX.</p></div>
+        <div className="hero-traffic-scene" aria-label="Animated traffic-safety scene: a car approaches a motorcyclist, a simulated collision occurs, and the camera zooms in on the fallen rider." role="img">
+          <svg viewBox="0 0 900 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="heroSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#111d25"/><stop offset="1" stopColor="#31434b"/></linearGradient>
+              <linearGradient id="heroRoad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#34434a"/><stop offset="1" stopColor="#10191f"/></linearGradient>
+              <linearGradient id="heroCar" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffc16b"/><stop offset="1" stopColor="#d56b24"/></linearGradient>
+              <filter id="heroGlow"><feGaussianBlur stdDeviation="9"/></filter>
+            </defs>
+            <rect width="900" height="420" fill="url(#heroSky)"/>
+            <g className="hero-city" fill="#17262d">
+              <path d="M0 145V70h52v75h28V42h62v103h32V84h47v61h40V57h70v88h38V95h55v50h42V65h67v80h34V38h59v107h31V79h65v66h32V52h66v93h40V90h55v55z"/>
+              <g fill="#f6b96e" opacity=".48"><path d="M95 60h7v8h-7zm24 0h7v8h-7zM270 75h7v8h-7zm25 0h7v8h-7zM690 55h7v8h-7zm25 0h7v8h-7zM790 75h7v8h-7z"/></g>
+            </g>
+            <path d="M330 132h240L900 420H0z" fill="url(#heroRoad)"/>
+            <path d="M442 132h16L505 420h-28zM478 132h7l95 288h-15z" fill="#d6e0dc" opacity=".45"/>
+            <path d="M340 132h5L190 420h-9zM555 132h5l170 288h-10z" fill="#f5b96b" opacity=".55"/>
+            <g className="hero-road-dashes" fill="#dfe8e5" opacity=".7"><path d="M444 160h8l-3 24h-8zM434 222h12l-5 37h-12zM415 312h17l-8 55h-17z"/></g>
+            <g className="hero-signal">
+              <path d="M705 90v100" stroke="#8b9a98" strokeWidth="7"/><rect x="680" y="73" width="48" height="92" rx="10" fill="#0b1419" stroke="#91a09c" strokeWidth="3"/>
+              <circle className="signal-red" cx="704" cy="96" r="11" fill="#ff5c50"/><circle cx="704" cy="119" r="10" fill="#4b5555"/><circle cx="704" cy="143" r="10" fill="#4b5555"/>
+              <path d="M705 190h-18" stroke="#8b9a98" strokeWidth="5"/>
+            </g>
+            <g className="hero-camera-frame" fill="none" stroke="#eab36e" strokeWidth="2" opacity=".65">
+              <path d="M520 202h28v-12m-28 12v28m0-28h-28m28 0v-28M780 330h-28v12m28-12v-28m0 28h28m-28 0v28"/>
+            </g>
+            <g className="hero-traffic-action">
+              <g className="hero-bike">
+                <circle cx="0" cy="0" r="13" fill="none" stroke="#c8d8d6" strokeWidth="5"/><circle cx="67" cy="0" r="13" fill="none" stroke="#c8d8d6" strokeWidth="5"/>
+                <path d="M0 0l24-27 18 27H0l22-27h23l22 27" fill="none" stroke="#f0a34e" strokeWidth="7" strokeLinejoin="round"/>
+                <circle cx="31" cy="-48" r="10" fill="#e9b17a"/><path d="M30-37l-9 24 18 12m-18-12-20 5m28-29 17 13" fill="none" stroke="#dce5e2" strokeWidth="9" strokeLinecap="round"/>
+              </g>
+              <g className="hero-rider-fallen">
+                <circle cx="0" cy="0" r="11" fill="#e9b17a"/><path d="M12 2l42 10 26-8m-26 8-24 23m24-23 26 24" fill="none" stroke="#dce5e2" strokeWidth="12" strokeLinecap="round"/>
+                <path d="M-10 0l-13-10" stroke="#f0a34e" strokeWidth="6" strokeLinecap="round"/>
+              </g>
+              <g className="hero-car">
+                <path d="M-70-28h112l19 24v43h-150V-4z" fill="url(#heroCar)" stroke="#ffe0b5" strokeWidth="3"/>
+                <path d="M-35-24h56l17 23h-89z" fill="#233944" stroke="#8ea8aa" strokeWidth="2"/>
+                <rect x="-56" y="30" width="19" height="15" rx="5" fill="#0b1115"/><rect x="37" y="30" width="19" height="15" rx="5" fill="#0b1115"/>
+                <rect x="-69" y="-5" width="10" height="13" rx="3" fill="#fff0c8"/><rect x="50" y="-5" width="10" height="13" rx="3" fill="#fff0c8"/>
+              </g>
+              <g className="hero-impact" filter="url(#heroGlow)"><circle cx="0" cy="0" r="55" fill="#ffb35f" opacity=".85"/></g>
+              <g className="hero-impact-lines" stroke="#ffca83" strokeWidth="5" strokeLinecap="round"><path d="M0-65v-24M-62-30l-22-13M62-30l22-13M-75 18h-26M75 18h26"/></g>
+            </g>
+            <g className="hero-zoom-overlay" fill="none" stroke="#f2b56c" strokeWidth="2"><circle cx="0" cy="0" r="62"/><circle cx="0" cy="0" r="48" strokeDasharray="4 8"/><path d="M-85 0h170M0-85v170"/></g>
+            <text x="34" y="36" fill="#d8e5df" fontSize="13" letterSpacing="3" fontFamily="monospace">LIVE TRAFFIC ANALYTICS</text>
+            <text x="34" y="58" fill="#f0b46d" fontSize="10" letterSpacing="2" fontFamily="monospace">INCIDENT SIMULATION / LOOP 01</text>
+          </svg>
+          <div className="hero-scene-vignette"/>
+          <div className="hero-scene-caption"><span className="hero-scene-dot"/> INCIDENT REPLAY <b>AI CAMERA TRACKING</b></div>
+        </div>
         <div className="hero-status"><span><i/> {health === 'online' ? 'BACKEND CONNECTED' : 'BACKEND DISCONNECTED'}</span><small>{api.baseUrl}</small></div>
       </section>
 
