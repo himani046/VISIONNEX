@@ -324,3 +324,91 @@ body:has(.live-app){position:static!important}
  .live-app>.dashboard-frame>.footage-sidebar.is-collapsed{width:100%;min-height:0}
  .live-app>.dashboard-frame>.footage-sidebar .camera-feed-list{max-height:420px}
 }
+
+
+/* Cinematic traffic-incident hero animation */
+.live-app .live-hero-cinematic{
+ position:relative;isolation:isolate;overflow:hidden;min-height:330px;
+ display:grid;grid-template-columns:minmax(330px,.92fr) minmax(420px,1.35fr);
+ align-items:center;gap:12px;padding:38px 34px;background:#fdfefd;
+}
+.live-app .live-hero-cinematic .hero-copy{position:relative;z-index:3;max-width:620px}
+.live-app .live-hero-cinematic .hero-copy h1{font-size:clamp(36px,4.2vw,62px);line-height:.98;letter-spacing:-.065em}
+.live-app .live-hero-cinematic .hero-copy p{max-width:570px}
+.live-app .hero-traffic-scene{
+ position:relative;z-index:1;min-width:0;height:280px;overflow:hidden;border-radius:15px;
+ background:#14232b;box-shadow:0 18px 45px #101d252b,inset 0 0 0 1px #ffffff1c;
+}
+.live-app .hero-traffic-scene svg{display:block;width:100%;height:100%;object-fit:cover}
+.live-app .hero-city{animation:hero-city-drift 16s linear infinite}
+.live-app .hero-road-dashes{animation:hero-road-flow 1.8s linear infinite}
+.live-app .hero-signal{transform-origin:704px 120px;animation:hero-signal-blink 12s steps(1,end) infinite}
+.live-app .hero-signal .signal-red{animation:hero-red-signal 12s steps(1,end) infinite}
+.live-app .hero-bike{transform:translate(525px,285px) scale(.78);transform-origin:0 0;animation:hero-bike-jolt 12s ease-in-out infinite}
+.live-app .hero-rider-fallen{opacity:0;transform:translate(575px,320px) scale(.78);transform-origin:0 0;animation:hero-rider-fall 12s ease-in-out infinite}
+.live-app .hero-car{transform-origin:0 0;animation:hero-car-approach 12s cubic-bezier(.45,.05,.25,1) infinite}
+.live-app .hero-impact,.live-app .hero-impact-lines{opacity:0;transform-origin:0 0;animation:hero-impact-flash 12s ease-out infinite}
+.live-app .hero-camera-frame{animation:hero-camera-lock 12s ease-in-out infinite}
+.live-app .hero-zoom-overlay{opacity:0;transform-origin:575px 320px;animation:hero-camera-zoom 12s ease-in-out infinite}
+.live-app .hero-scene-vignette{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#101b20a8,transparent 35%,transparent 70%,#0d171c70),linear-gradient(0deg,#0b141c9c,transparent 38%)}
+.live-app .hero-scene-caption{position:absolute;left:15px;bottom:13px;display:flex;align-items:center;gap:9px;color:#e2e9e4;font:700 9px 'IBM Plex Mono',monospace;letter-spacing:.12em}
+.live-app .hero-scene-caption b{color:#eeb56f;font-weight:600}
+.live-app .hero-scene-dot{width:7px;height:7px;border-radius:50%;background:#f16c54;box-shadow:0 0 12px #f16c54;animation:hero-live-pulse 1.3s ease-in-out infinite}
+.live-app .live-hero-cinematic .hero-status{position:absolute;right:22px;top:18px;z-index:4;backdrop-filter:blur(8px);background:#ffffffdf}
+@keyframes hero-road-flow{from{transform:translateY(-26px)}to{transform:translateY(26px)}}
+@keyframes hero-city-drift{0%,100%{transform:translateX(0)}50%{transform:translateX(-14px)}}
+@keyframes hero-signal-blink{0%,39%,100%{opacity:1}42%,65%{opacity:.55}68%,90%{opacity:1}}
+@keyframes hero-red-signal{0%,39%,100%{fill:#ff5c50}42%,65%{fill:#39494a}68%,90%{fill:#ff5c50}}
+@keyframes hero-bike-jolt{
+ 0%,33%{transform:translate(525px,285px) scale(.78) rotate(0)}
+ 42%{transform:translate(525px,285px) scale(.78) rotate(-9deg)}
+ 48%,100%{transform:translate(525px,285px) scale(.78) rotate(0);opacity:.2}
+}
+@keyframes hero-rider-fall{
+ 0%,39%{opacity:0;transform:translate(555px,260px) scale(.72) rotate(-20deg)}
+ 47%{opacity:1;transform:translate(575px,320px) scale(.78) rotate(65deg)}
+ 53%,78%{opacity:1;transform:translate(575px,320px) scale(.78) rotate(0)}
+ 88%,100%{opacity:0;transform:translate(575px,320px) scale(.78) rotate(0)}
+}
+@keyframes hero-car-approach{
+ 0%{transform:translate(120px,210px) scale(.55)}
+ 34%{transform:translate(350px,250px) scale(.95)}
+ 43%,49%{transform:translate(465px,275px) scale(1.12)}
+ 56%{transform:translate(465px,275px) scale(1.12)}
+ 68%,100%{transform:translate(120px,210px) scale(.55)}
+}
+@keyframes hero-impact-flash{
+ 0%,40%,58%,100%{opacity:0;transform:scale(.35)}
+ 44%{opacity:1;transform:scale(1.25)}
+ 49%{opacity:.7;transform:scale(1)}
+ 53%{opacity:0;transform:scale(1.4)}
+}
+@keyframes hero-camera-lock{
+ 0%,38%{opacity:.25}
+ 45%,70%{opacity:1}
+ 84%,100%{opacity:.25}
+}
+@keyframes hero-camera-zoom{
+ 0%,48%{opacity:0;transform:scale(.3)}
+ 55%{opacity:.65;transform:scale(1)}
+ 64%{opacity:.35;transform:scale(2.4)}
+ 73%{opacity:.5;transform:scale(1.3)}
+ 82%,100%{opacity:0;transform:scale(.3)}
+}
+@keyframes hero-live-pulse{50%{opacity:.35;box-shadow:0 0 3px #f16c54}}
+@media(max-width:1050px){
+ .live-app .live-hero-cinematic{grid-template-columns:1fr;gap:18px;padding:30px}
+ .live-app .hero-traffic-scene{height:250px}
+ .live-app .live-hero-cinematic .hero-status{right:18px;top:14px}
+}
+@media(max-width:650px){
+ .live-app .live-hero-cinematic{padding:25px 20px;min-height:0}
+ .live-app .live-hero-cinematic .hero-copy{padding-top:34px}
+ .live-app .hero-traffic-scene{height:190px}
+ .live-app .live-hero-cinematic .hero-status{position:relative;top:auto;right:auto;justify-self:start}
+}
+@media(prefers-reduced-motion:reduce){
+ .live-app .hero-traffic-scene *{animation:none!important}
+ .live-app .hero-car{transform:translate(465px,275px) scale(1.12)}
+ .live-app .hero-bike{transform:translate(525px,285px) scale(.78)}
+}
