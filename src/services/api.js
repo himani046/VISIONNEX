@@ -43,4 +43,10 @@ export const api = {
   createAnnotatedVideo: (id) => request(`/api/v1/jobs/${encodeURIComponent(id)}/annotated-video`, { method: 'POST' }),
   annotatedVideoUrl: (id) => `${API_BASE}/api/v1/jobs/${encodeURIComponent(id)}/annotated-video`,
   search: (params) => request(`/api/v1/search?${new URLSearchParams(params)}`),
+  submitCamera: (payload) => request('/api/v1/portal/camera-submissions', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) }),
+  portalSubmissions: (headers={}) => request('/api/v1/portal/camera-submissions', { headers }),
+  reviewCameraSubmission: (id,payload,headers={}) => request('/api/v1/portal/camera-submissions/'+encodeURIComponent(id)+'/review', { method:'POST', headers:{'Content-Type':'application/json',...headers}, body:JSON.stringify(payload) }),
+  portalCrowd: (params,headers={}) => request('/api/v1/portal/crowd?'+new URLSearchParams(params), {headers}),
+  portalAnpr: (params,headers={}) => request('/api/v1/portal/anpr?'+new URLSearchParams(params), {headers}),
+  portalRetrieval: (params,headers={}) => request('/api/v1/portal/retrieval?'+new URLSearchParams(params), {headers}),
 };

@@ -57,6 +57,7 @@ DB_PATH = ROOT / "visionnex.sqlite3"
 # Keep the demo router on the exact same configured SQLite database, including .env overrides.
 os.environ["VISIONNEX_STORAGE_DIR"] = str(ROOT)
 from app.demo_api import router as demo_router  # noqa: E402
+from app.portal_api import router as portal_router  # noqa: E402
 
 app = FastAPI(
     title="VISIONNEX API",
@@ -64,6 +65,7 @@ app = FastAPI(
     description="Video ingestion and hybrid UVH-26 vehicle + YOLO26x people/signal detection with ByteTrack. Outputs are research/demo results, not authenticated evidence.",
 )
 app.include_router(demo_router)
+app.include_router(portal_router)
 from app.kaggle_api import router as kaggle_router  # noqa: E402
 app.include_router(kaggle_router)
 
