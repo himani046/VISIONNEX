@@ -552,6 +552,7 @@ def _render_annotated_video(job_id: str) -> Path:
             f"Could not encode browser-compatible H.264 video: {exc}",
         ) from exc
     temporary_path.unlink(missing_ok=True)
+    output_path.with_suffix(".h264-ready").write_text("h264", encoding="utf-8")
     return output_path
 
 
@@ -573,6 +574,10 @@ def get_annotated_video(job_id: str) -> FileResponse:
     output_path = ROOT / "rendered" / f"{job_id}_annotated.mp4"
     if not output_path.exists():
         raise HTTPException(404, "Annotated video has not been generated yet.")
+    # One-time upgrade for MP4s rendered by older versions with browser-incompatible mp4v.
+    marker = output_path.with_suffix(".h264-ready")
+    if not marker.exists():
+        _render_annotated_video(job_id)
     return FileResponse(
         output_path,
         media_type="video/mp4",
