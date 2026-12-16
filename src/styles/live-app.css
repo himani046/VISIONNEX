@@ -467,3 +467,39 @@ body:has(.live-app){position:static!important}
  .live-app .live-hero-cinematic .hero-copy p{font-size:12px}
  .live-app .live-hero-cinematic .hero-status{top:14px!important;right:14px!important}
 }
+
+
+/* Compact full-bleed hero so metrics and ingestion remain visible sooner. */
+.live-app .live-hero-cinematic{
+ height:clamp(270px,25vw,320px)!important;
+ min-height:270px!important;
+}
+.live-app .live-hero-cinematic .hero-copy{width:min(48%,610px)}
+.live-app .live-hero-cinematic .hero-copy h1{font-size:clamp(38px,4.4vw,62px)!important}
+.live-app .live-hero-cinematic .hero-copy p{font-size:13px;max-width:490px}
+.live-app .live-hero-cinematic .hero-traffic-scene svg{preserveAspectRatio:xMidYMid slice}
+.live-app .live-hero-cinematic .hero-scene-vignette{
+ background:linear-gradient(90deg,rgba(8,17,22,.86) 0%,rgba(8,17,22,.58) 32%,rgba(8,17,22,.08) 70%,rgba(8,17,22,.12) 100%),
+ linear-gradient(0deg,rgba(5,12,16,.42),transparent 42%,rgba(5,12,16,.08));
+}
+/* The car enters from the distant, central end of the road and grows in perspective. */
+.live-app .hero-car{animation:hero-car-from-horizon 12s cubic-bezier(.4,.08,.25,1) infinite!important}
+@keyframes hero-car-from-horizon{
+ 0%,5%{transform:translate(465px,145px) scale(.16)}
+ 30%{transform:translate(465px,205px) scale(.52)}
+ 39%{transform:translate(465px,252px) scale(.9)}
+ 43%,49%{transform:translate(465px,275px) scale(1.12)}
+ 56%{transform:translate(465px,275px) scale(1.12)}
+ 68%,100%{transform:translate(465px,145px) scale(.16)}
+}
+@media(max-width:1050px){
+ .live-app .live-hero-cinematic{height:300px!important;min-height:300px!important}
+ .live-app .live-hero-cinematic .hero-copy{width:min(60%,560px)}
+ .live-app .live-hero-cinematic .hero-copy h1{font-size:clamp(36px,5vw,54px)!important}
+}
+@media(max-width:650px){
+ .live-app .live-hero-cinematic{height:340px!important;min-height:340px!important}
+ .live-app .live-hero-cinematic .hero-copy{left:20px;right:20px;top:55%;width:auto;max-width:none}
+ .live-app .live-hero-cinematic .hero-copy h1{font-size:clamp(34px,9vw,46px)!important}
+ .live-app .live-hero-cinematic .hero-copy p{font-size:12px}
+}
