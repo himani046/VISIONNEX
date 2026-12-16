@@ -88,14 +88,19 @@ def locate_dataset() -> tuple[Path, dict]:
     return dataset_root, manifest
 
 
+# The controller replaces this placeholder in an isolated submission copy
+# before pushing the Kaggle script kernel. Keep it in this code file because
+# Kaggle does not guarantee uploading arbitrary neighboring files.
+EXPECTED_BATCH = None  # replaced by controller before Kaggle push
+
+
 def validate_expected_batch(manifest: dict) -> None:
     """Reject a stale mounted dataset before installing dependencies or loading models."""
-    marker_path = Path(__file__).with_name("expected_batch.json")
-    if not marker_path.is_file():
+    expected = EXPECTED_BATCH
+    if not isinstance(expected, dict):
         raise RuntimeError(
-            f"Expected batch marker is missing from the pushed kernel: {marker_path}"
+            "Expected batch identity was not embedded in the pushed worker script."
         )
-    expected = json.loads(marker_path.read_text(encoding="utf-8"))
     expected_batch_id = expected.get("batch_id")
     actual_batch_id = manifest.get("batch_id")
     expected_ids = set(expected.get("video_ids") or [])
