@@ -276,3 +276,23 @@ body:has(.live-app){position:static!important}
  .live-app .footage-library-top .camera-feed-list{grid-template-columns:1fr;max-height:400px}
  .live-app .footage-library-top .camera-feed-filter{grid-template-columns:1fr}
 }
+
+
+/* Pin the footage library as the first dashboard section, immediately after navbar. */
+.live-app>.footage-library-top{
+ position:relative!important;top:auto!important;z-index:2;
+ width:min(1600px,calc(100% - clamp(32px,6vw,92px)))!important;
+ max-width:none;max-height:390px;min-height:0;
+ margin:12px auto 0!important;
+}
+.live-app>.footage-library-top.is-collapsed{
+ width:min(1600px,calc(100% - clamp(32px,6vw,92px)))!important;
+ min-height:0;max-height:58px;
+}
+.live-app>.live-shell{padding-top:16px}
+@media(max-width:760px){
+ .live-app>.footage-library-top,.live-app>.footage-library-top.is-collapsed{
+  width:calc(100% - 20px)!important;margin:10px auto 0!important;
+ }
+ .live-app>.footage-library-top{max-height:520px}
+}
