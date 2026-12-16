@@ -198,7 +198,10 @@ export default function App() {
   const activeProcessingJobs = jobs.filter((item) => ['queued', 'processing'].includes(String(item.status || '').toLowerCase())).length;
   const eventCount = summary?.open_events ?? events.filter((item) => item.status === 'OPEN').length;
   const totalDetections = summary?.detections_by_type?.reduce((sum, item) => sum + item.records, 0) ?? 0;
-  const footageJobs = jobs.filter((item) => footageCameraFilter === 'all' || item.camera_id === footageCameraFilter);
+  const completedFootageJobs = jobs.filter((item) =>
+    String(item.status || '').toLowerCase() === 'completed' &&
+    (footageCameraFilter === 'all' || item.camera_id === footageCameraFilter)
+  );
 
   return <main className="vx live-app">
     <header className="top-dock">
@@ -208,6 +211,39 @@ export default function App() {
     </header>
 
     <div className="live-shell">
+      <aside className={'footage-sidebar footage-library-top ' + (footageSidebarOpen ? 'is-open' : 'is-collapsed')} aria-label="Completed footage library">
+        <div className="footage-sidebar-head">
+          {footageSidebarOpen && <div><small className="eyebrow">FOOTAGE LIBRARY</small><h2>Camera folders</h2><p>{completedFootageJobs.length} completed video records</p></div>}
+          <button type="button" aria-label={footageSidebarOpen ? 'Collapse footage library' : 'Expand footage library'} title={footageSidebarOpen ? 'Collapse footage library' : 'Expand footage library'} onClick={() => setFootageSidebarOpen((value) => !value)}><ChevronRight size={16} className={footageSidebarOpen ? 'sidebar-chevron open' : 'sidebar-chevron'}/></button>
+        </div>
+        {footageSidebarOpen && <div className="camera-feed-library">
+          <label className="camera-feed-filter"><span>FILTER BY CAMERA</span><select value={footageCameraFilter} onChange={(event) => setFootageCameraFilter(event.target.value)}><option value="all">All cameras</option>{cameras.map((camera) => <option key={camera.id} value={camera.id}>{camera.name}</option>)}</select></label>
+          <div className="camera-feed-list">
+            {completedFootageJobs.map((item) => {
+              const camera = cameras.find((entry) => entry.id === item.camera_id);
+              const ready = Boolean(item.annotated_video_ready);
+              const videoUrl = ready ? api.annotatedVideoUrl(item.id) : '';
+              return <article key={item.id} className={'camera-feed-card ' + (activeJob === item.id ? 'active' : '')}>
+                <div className="camera-feed-card-head">
+                  <span className="camera-feed-live-dot" />
+                  <span className="camera-feed-title"><b>{camera?.name || 'Unassigned camera'}</b><small>{item.filename || item.id}</small></span>
+                  <span className="job-status completed">COMPLETED</span>
+                </div>
+                {ready ? <video className="camera-feed-video" controls playsInline preload="metadata" src={videoUrl} onClick={() => selectJob(item.id)}>Your browser does not support video playback.</video> :
+                  <div className="camera-feed-placeholder"><Video size={22}/><b>Video preview not generated</b><small>Generate the annotated MP4 to play it here.</small>
+                    <button type="button" className="camera-feed-render" disabled={renderingFeedJob === item.id} onClick={async () => { setRenderingFeedJob(item.id); setError(''); try { await api.createAnnotatedVideo(item.id); await loadDashboard(); setNotice('Annotated camera feed is ready to play.'); } catch (err) { setError(err.message || 'Could not generate this camera feed.'); } finally { setRenderingFeedJob(''); } }}>{renderingFeedJob === item.id ? 'RENDERING…' : 'GENERATE PLAYABLE FEED'}</button>
+                  </div>}
+                <div className="camera-feed-meta"><span><b>{Number(item.detection_count || 0).toLocaleString()}</b> detections</span><span><b>{Number(item.processed_frames || 0).toLocaleString()}</b> frames</span><span>{formatTime(item.created_at)}</span></div>
+                <div className="camera-feed-actions">
+                  <button type="button" className="camera-feed-queue" onClick={() => { selectJob(item.id); setNotice('Added to the review queue.'); }}>QUEUE</button>
+                  <button type="button" className="camera-feed-open" onClick={() => selectJob(item.id)}>VIEW DETECTIONS & DETAILS <ChevronRight size={13}/></button>
+                </div>
+              </article>;
+            })}
+            {!completedFootageJobs.length && <div className="camera-feed-empty">{footageCameraFilter === 'all' ? 'No completed camera footage yet.' : 'No completed footage for this camera.'}</div>}
+          </div>
+        </div>}
+      </aside>
       <section id="overview" className="live-hero">
         <div><small className="eyebrow">VIDEO INTELLIGENCE / RESEARCH DEMO</small><h1>See the network.<br/><em>Understand the movement.</em></h1><p>Upload authorized footage, run the hybrid detection pipeline and inspect the observations persisted by VISIONNEX.</p></div>
         <div className="hero-status"><span><i/> {health === 'online' ? 'BACKEND CONNECTED' : 'BACKEND DISCONNECTED'}</span><small>{api.baseUrl}</small></div>
@@ -260,36 +296,7 @@ export default function App() {
       </section>
             <footer className="live-footer"><Shield size={14}/> RESEARCH DEMONSTRATION · Process only footage you are authorized to use. Outputs are not authenticated evidence.</footer>
       </div>
-      <aside className={'footage-sidebar ' + (footageSidebarOpen ? 'is-open' : 'is-collapsed')} aria-label="Processed footage by camera">
-        <div className="footage-sidebar-head">
-          {footageSidebarOpen && <div><small className="eyebrow">FOOTAGE LIBRARY</small><h2>Camera folders</h2><p>{jobs.length} video records</p></div>}
-          <button type="button" aria-label={footageSidebarOpen ? 'Collapse footage sidebar' : 'Expand footage sidebar'} title={footageSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'} onClick={() => setFootageSidebarOpen((value) => !value)}><ChevronRight size={16} className={footageSidebarOpen ? 'sidebar-chevron open' : 'sidebar-chevron'}/></button>
-        </div>
-        {footageSidebarOpen && <div className="camera-feed-library">
-          <label className="camera-feed-filter"><span>FILTER BY CAMERA</span><select value={footageCameraFilter} onChange={(event) => setFootageCameraFilter(event.target.value)}><option value="all">All cameras</option>{cameras.map((camera) => <option key={camera.id} value={camera.id}>{camera.name}</option>)}</select></label>
-          <div className="camera-feed-list">
-            {footageJobs.map((item) => {
-              const camera = cameras.find((entry) => entry.id === item.camera_id);
-              const ready = Boolean(item.annotated_video_ready);
-              const videoUrl = ready ? api.annotatedVideoUrl(item.id) : '';
-              return <article key={item.id} className={'camera-feed-card ' + (activeJob === item.id ? 'active' : '')}>
-                <button type="button" className="camera-feed-card-head" onClick={() => selectJob(item.id)}>
-                  <span className="camera-feed-live-dot" />
-                  <span className="camera-feed-title"><b>{camera?.name || 'Unassigned camera'}</b><small>{item.filename || item.id}</small></span>
-                  <span className={'job-status ' + String(item.status || '').toLowerCase()}>{pretty(item.status)}</span>
-                </button>
-                {ready ? <video className="camera-feed-video" controls playsInline preload="metadata" src={videoUrl} onClick={() => selectJob(item.id)}>Your browser does not support video playback.</video> :
-                  <div className="camera-feed-placeholder"><Video size={22}/><b>{item.status === 'completed' ? 'Video preview not generated' : 'Camera footage processing'}</b><small>{item.status === 'completed' ? 'Generate the annotated MP4 to play it here.' : 'The feed will be playable when processing and rendering finish.'}</small>
-                    {item.status === 'completed' && <button type="button" className="camera-feed-render" disabled={renderingFeedJob === item.id} onClick={async () => { setRenderingFeedJob(item.id); setError(''); try { await api.createAnnotatedVideo(item.id); await loadDashboard(); setNotice('Annotated camera feed is ready to play.'); } catch (err) { setError(err.message || 'Could not generate this camera feed.'); } finally { setRenderingFeedJob(''); } }}>{renderingFeedJob === item.id ? 'RENDERING…' : 'GENERATE PLAYABLE FEED'}</button>}
-                  </div>}
-                <div className="camera-feed-meta"><span><b>{Number(item.detection_count || 0).toLocaleString()}</b> detections</span><span><b>{Number(item.processed_frames || 0).toLocaleString()}</b> frames</span><span>{formatTime(item.created_at)}</span></div>
-                <button type="button" className="camera-feed-open" onClick={() => selectJob(item.id)}>VIEW DETECTIONS & DETAILS <ChevronRight size={13}/></button>
-              </article>;
-            })}
-            {!footageJobs.length && <div className="camera-feed-empty">{footageCameraFilter === 'all' ? 'No camera footage uploaded yet.' : 'No footage has been uploaded for this camera.'}</div>}
-          </div>
-        </div>}
-      </aside>
+
       </div>
     </div>
   </main>;
