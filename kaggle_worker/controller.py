@@ -13,6 +13,7 @@ import subprocess
 import time
 import uuid
 import contextlib
+import tempfile
 from pathlib import Path
 
 from dotenv import dotenv_values
@@ -298,22 +299,39 @@ class KaggleBatchController:
             f"{len(staged_manifest.get('videos', []))}: {version_output}",
             flush=True,
         )
-        kernel_dir = self.repo_root / "kaggle_worker" / "kernel"
-        # Ship an independent expectation marker with this kernel execution.
-        # The worker compares it with the mounted dataset BEFORE loading models,
-        # so a stale Kaggle dataset version cannot consume GPU time or be accepted.
-        expected_marker = {
+        source_kernel_dir = self.repo_root / "kaggle_worker" / "kernel"
+        # Kaggle script kernels upload the declared code_file; arbitrary
+        # neighboring files are not guaranteed to be present in /kaggle/src.
+        # Build an isolated submission directory and embed this chunk's
+        # expected identity directly into the uploaded worker.py source.
+        kernel_dir = self.workdir / batch_id / f"kernel-{chunk_index:04d}"
+        if kernel_dir.exists():
+            shutil.rmtree(kernel_dir)
+        shutil.copytree(source_kernel_dir, kernel_dir)
+        worker_path = kernel_dir / "worker.py"
+        worker_source = worker_path.read_text(encoding="utf-8")
+        expected_literal = json.dumps({
             "batch_id": batch_id,
             "chunk_index": chunk_index,
             "video_ids": sorted(item["video_id"] for item in videos),
-        }
-        (kernel_dir / "expected_batch.json").write_text(
-            json.dumps(expected_marker, indent=2), encoding="utf-8"
+        }, sort_keys=True)
+        placeholder = "EXPECTED_BATCH = None  # replaced by controller before Kaggle push"
+        if worker_source.count(placeholder) != 1:
+            raise KaggleWorkerError(
+                "Kaggle worker template must contain exactly one EXPECTED_BATCH placeholder."
+            )
+        worker_path.write_text(
+            worker_source.replace(
+                placeholder,
+                f"EXPECTED_BATCH = json.loads({json.dumps(expected_literal)})",
+            ),
+            encoding="utf-8",
         )
         metadata_path = kernel_dir / "kernel-metadata.json"
         metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
         metadata["id"] = self.kernel_slug
         metadata["title"] = "VISIONNEX Batch Worker"
+        metadata["code_file"] = "worker.py"
         metadata["dataset_sources"] = [self.dataset_slug]
         metadata["enable_gpu"] = True
         metadata["enable_internet"] = True
