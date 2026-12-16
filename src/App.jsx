@@ -262,11 +262,8 @@ export default function App() {
               <g className="hero-impact-lines" stroke="#ffca83" strokeWidth="5" strokeLinecap="round"><path d="M0-65v-24M-62-30l-22-13M62-30l22-13M-75 18h-26M75 18h26"/></g>
             </g>
             <g className="hero-zoom-overlay" fill="none" stroke="#f2b56c" strokeWidth="2"><circle cx="0" cy="0" r="62"/><circle cx="0" cy="0" r="48" strokeDasharray="4 8"/><path d="M-85 0h170M0-85v170"/></g>
-            <text x="34" y="36" fill="#d8e5df" fontSize="13" letterSpacing="3" fontFamily="monospace">LIVE TRAFFIC ANALYTICS</text>
-            <text x="34" y="58" fill="#f0b46d" fontSize="10" letterSpacing="2" fontFamily="monospace">INCIDENT SIMULATION / LOOP 01</text>
           </svg>
           <div className="hero-scene-vignette"/>
-          <div className="hero-scene-caption"><span className="hero-scene-dot"/> INCIDENT REPLAY <b>AI CAMERA TRACKING</b></div>
         </div>
         <div className="hero-status"><span><i/> {health === 'online' ? 'BACKEND CONNECTED' : 'BACKEND DISCONNECTED'}</span><small>{api.baseUrl}</small></div>
       </section>
