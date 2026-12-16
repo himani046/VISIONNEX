@@ -114,6 +114,8 @@ def resolve_video(job: sqlite3.Row) -> Path | None:
 def run_anpr(job_id: str, video: str) -> None:
     """Run optional upstream CLI; failure never changes the original job."""
     with RUN_LOCK:
+        with connection() as con:
+            con.execute("UPDATE anpr_runs SET status='processing' WHERE job_id=?", (job_id,))
         try:
             script = Path(os.getenv(
                 "VISIONNEX_ANPR_SCRIPT",
