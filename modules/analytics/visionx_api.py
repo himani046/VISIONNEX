@@ -80,3 +80,44 @@ async def upload(kind: str, request: Request, threshold: float = 0.5):
                 raise HTTPException(422, str(exc))
     finally:
         lock.release()
+
+
+# Explicit operator-triggered observation of the currently available camera frame.
+# No continuous monitoring or automatic incident confirmation.
+@router.post("/observe/{source_id}")
+async def observe(source_id: str, threshold: float = 0.5):
+    import asyncio
+    import numpy as np
+    from . import app as bridge
+    if not 0.1 <= threshold <= 0.95:
+        raise HTTPException(400, "Invalid threshold")
+    if not lock.acquire(blocking=False):
+        raise HTTPException(409, "Another analysis is running")
+    try:
+        jpeg = await asyncio.to_thread(bridge.backend.stream_frame, source_id) if bridge.backend else None
+        if not jpeg:
+            raise HTTPException(404, "No current camera frame")
+        def infer():
+            frame = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
+            if frame is None:
+                raise ValueError("Cannot decode current frame")
+            weights = os.environ.get("VISIONX_ACCIDENT_WEIGHTS", str(Path.home() / "Downloads/Accident-Detector-Python/best.pt"))
+            if not Path(weights).is_file():
+                raise ValueError("Local accident checkpoint missing")
+            if weights not in models:
+                models[weights] = YOLO(weights)
+            model = models[weights]
+            if "accident" not in [str(n).lower() for n in model.names.values()]:
+                raise ValueError("Checkpoint lacks accident class")
+            result = model.predict(frame, conf=threshold, device="cpu", verbose=False)[0]
+            scores = [float(b.conf.item()) for b in result.boxes if str(model.names[int(b.cls.item())]).lower() == "accident"]
+            ok, image = cv2.imencode(".jpg", result.plot())
+            import time
+            return {"camera": source_id, "timestamp": time.time()*1000, "count": len(scores), "peak": max(scores, default=None), "threshold": threshold, "preview": base64.b64encode(image).decode("ascii") if ok else None, "status": "Candidate — review required" if scores else "No accident prediction in sampled frame"}
+        return await asyncio.to_thread(infer)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(422, str(exc))
+    finally:
+        lock.release()
