@@ -88,10 +88,36 @@ def locate_dataset() -> tuple[Path, dict]:
     return dataset_root, manifest
 
 
+def validate_expected_batch(manifest: dict) -> None:
+    """Reject a stale mounted dataset before installing dependencies or loading models."""
+    marker_path = Path(__file__).with_name("expected_batch.json")
+    if not marker_path.is_file():
+        raise RuntimeError(
+            f"Expected batch marker is missing from the pushed kernel: {marker_path}"
+        )
+    expected = json.loads(marker_path.read_text(encoding="utf-8"))
+    expected_batch_id = expected.get("batch_id")
+    actual_batch_id = manifest.get("batch_id")
+    expected_ids = set(expected.get("video_ids") or [])
+    actual_ids = {item.get("video_id") for item in manifest.get("videos", [])}
+    if actual_batch_id != expected_batch_id or actual_ids != expected_ids:
+        raise RuntimeError(
+            "STALE KAGGLE DATASET REJECTED before inference: "
+            f"expected batch={expected_batch_id!r}, video_ids={sorted(expected_ids)}; "
+            f"mounted batch={actual_batch_id!r}, video_ids={sorted(actual_ids)}."
+        )
+    print(
+        f"[input-validation] Fresh dataset confirmed: batch={actual_batch_id} "
+        f"chunk={expected.get('chunk_index')} videos={len(actual_ids)}",
+        flush=True,
+    )
+
+
 def main() -> None:
     started = time.time()
     print("[startup] VISIONNEX Kaggle worker starting.", flush=True)
     dataset, manifest = locate_dataset()
+    validate_expected_batch(manifest)
     print(
         f"[input] batch_id={manifest.get('batch_id')}; dataset_root={dataset}; "
         f"videos={len(manifest['videos'])}; manifest={dataset / 'manifest.json'}",
