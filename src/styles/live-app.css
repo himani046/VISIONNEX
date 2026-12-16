@@ -503,3 +503,28 @@ body:has(.live-app){position:static!important}
  .live-app .live-hero-cinematic .hero-copy h1{font-size:clamp(34px,9vw,46px)!important}
  .live-app .live-hero-cinematic .hero-copy p{font-size:12px}
 }
+
+
+/* Isometric smart-intersection motion and computer-vision tracking */
+.live-app .hero-traffic-scene svg{overflow:hidden}
+.live-app .scene-vehicle{filter:drop-shadow(0 8px 5px #07151c66)}
+.live-app .scene-vehicle-white{opacity:.98}
+.live-app .scene-vehicle-yellow{opacity:.98}
+.live-app .scene-vehicle-green{opacity:.98}
+.live-app .scene-vehicle-dark{opacity:.96}
+.live-app .scene-cyclist,.live-app .scene-pedestrian{filter:drop-shadow(0 4px 3px #07151c70)}
+.live-app .scene-signal{filter:drop-shadow(0 3px 3px #08131780)}
+.live-app .scene-green-light{animation:scene-signal-cycle 5s steps(1,end) infinite}
+.live-app .scene-signal-two .scene-green-light{animation-delay:-2.5s}
+.live-app .scene-tracking{animation:scene-track-pulse 2.2s ease-in-out infinite;filter:drop-shadow(0 0 5px currentColor)}
+.live-app .scene-track-red{animation-delay:-.7s}
+.live-app .scene-track-green{animation-delay:-1.4s}
+.live-app .scene-radar circle{transform-box:fill-box;transform-origin:center;animation:scene-radar-pulse 2.4s ease-out infinite}
+.live-app .scene-radar circle:nth-child(2){animation-delay:1.2s}
+.live-app .scene-radar-two circle{animation-duration:2.8s}
+@keyframes scene-signal-cycle{0%,42%{opacity:1}43%,78%{opacity:.18}79%,100%{opacity:1}}
+@keyframes scene-track-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes scene-radar-pulse{0%{opacity:.7}100%{opacity:0;transform:scale(1.8)}}
+@media(prefers-reduced-motion:reduce){
+ .live-app .scene-tracking,.live-app .scene-radar circle,.live-app .scene-green-light{animation:none!important}
+}
