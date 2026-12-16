@@ -84,7 +84,7 @@ def test_existing_completed_video_and_exact_multi_camera_matches(isolated_db, mo
         anpr.run_anpr(job_id, str(isolated_db / ("one.mp4" if job_id == "job1" else "two.mp4")))
 
     assert anpr.job_results("job1")["status"] == "completed"
-    match = anpr.search_plates("tn 09 ab 1234")
+    match = anpr.search_plates("tn 09 ab 1234", limit=100)
     assert match["plate_text"] == "TN09AB1234"
     assert len(match["items"]) == 2
     assert {p["camera_name"] for p in match["items"]} == {"Gate", "Parking"}
