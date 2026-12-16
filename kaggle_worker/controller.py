@@ -13,7 +13,6 @@ import subprocess
 import time
 import uuid
 import contextlib
-import tempfile
 from pathlib import Path
 
 from dotenv import dotenv_values
@@ -267,6 +266,38 @@ class KaggleBatchController:
             f"{attempts} attempts: {last_problem}"
         )
 
+    def _dataset_version_state(self) -> tuple[str, int]:
+        """Return Kaggle dataset processing state and published version number."""
+        output = self._cli(
+            "datasets", "status", self.dataset_slug,
+            "--format", "json(status,current_version_number)",
+        )
+        try:
+            payload = json.loads(output)
+        except json.JSONDecodeError as exc:
+            raise KaggleWorkerError(f"Kaggle dataset status did not return valid JSON: {output!r}") from exc
+        status = str(payload.get("status", "")).upper()
+        version = payload.get("current_version_number", payload.get("currentVersionNumber"))
+        try:
+            version_number = int(version)
+        except (TypeError, ValueError) as exc:
+            raise KaggleWorkerError(f"Kaggle dataset status omitted current_version_number: {payload!r}") from exc
+        return status, version_number
+
+    def _wait_for_dataset_version(self, previous_version: int, batch_id: str) -> int:
+        """Do not push the kernel until Kaggle has processed the newly uploaded version."""
+        deadline = time.time() + 20 * 60
+        last_state = "not checked"
+        while time.time() < deadline:
+            status, version = self._dataset_version_state()
+            last_state = f"status={status}, current_version_number={version}"
+            print(f"[kaggle-dataset] Waiting for fresh version for batch={batch_id}: {last_state}; previous={previous_version}", flush=True)
+            if status in {"READY", "COMPLETE", "COMPLETED"} and version > previous_version:
+                return version
+            if status in {"ERROR", "PROCESSING_ERROR", "DELETED"}:
+                raise KaggleWorkerError(f"Kaggle rejected dataset publication for batch={batch_id}: {last_state}")
+            time.sleep(15)
+        raise KaggleWorkerError(f"Timed out waiting for Kaggle to publish a new dataset version for batch={batch_id}. Previous version={previous_version}; last state={last_state}.")
     def _submit_chunk_locked(self, batch_id: str, chunk_index: int, videos: list[dict], progress: Callable[[dict], None] | None = None) -> Path:
         stage = self._stage_chunk(batch_id, chunk_index, videos)
         # The dataset slug is intentionally shared, but its CONTENTS must be
@@ -282,6 +313,7 @@ class KaggleBatchController:
                 f"Refusing to publish dataset: staged batch ID "
                 f"{staged_manifest.get('batch_id')!r} does not match {batch_id!r}."
             )
+        _, previous_version = self._dataset_version_state()
         try:
             version_output = self._cli(
                 "datasets", "version", "-p", str(stage),
@@ -299,6 +331,8 @@ class KaggleBatchController:
             f"{len(staged_manifest.get('videos', []))}: {version_output}",
             flush=True,
         )
+        published_version = self._wait_for_dataset_version(previous_version, batch_id)
+        print(f"[kaggle-dataset] Confirmed READY version={published_version} for batch={batch_id} chunk={chunk_index}.", flush=True)
         source_kernel_dir = self.repo_root / "kaggle_worker" / "kernel"
         # Kaggle script kernels upload the declared code_file; arbitrary
         # neighboring files are not guaranteed to be present in /kaggle/src.
