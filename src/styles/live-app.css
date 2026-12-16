@@ -528,3 +528,15 @@ body:has(.live-app){position:static!important}
 @media(prefers-reduced-motion:reduce){
  .live-app .scene-tracking,.live-app .scene-radar circle,.live-app .scene-green-light{animation:none!important}
 }
+
+
+/* VISIONNEX brand colours for the hero copy */
+.live-app .live-hero-cinematic .hero-copy h1{
+ color:var(--vx-orange)!important;
+}
+.live-app .live-hero-cinematic .hero-copy h1 em{
+ color:var(--vx-green)!important;
+}
+.live-app .live-hero-cinematic .hero-copy p{
+ color:var(--vx-green)!important;
+}
