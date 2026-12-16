@@ -268,41 +268,36 @@ class KaggleBatchController:
 
     def _submit_chunk_locked(self, batch_id: str, chunk_index: int, videos: list[dict], progress: Callable[[dict], None] | None = None) -> Path:
         stage = self._stage_chunk(batch_id, chunk_index, videos)
+        # The dataset slug is intentionally shared, but its CONTENTS must be
+        # versioned for every chunk. Do not call `datasets create` here:
+        # Kaggle may report a successful create/update without publishing the
+        # newly staged files as the active version, leaving the kernel mounted
+        # against the previous manifest. Always publish an explicit new version
+        # before pushing the kernel.
+        manifest_path = stage / "manifest.json"
+        staged_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if staged_manifest.get("batch_id") != batch_id:
+            raise KaggleWorkerError(
+                f"Refusing to publish dataset: staged batch ID "
+                f"{staged_manifest.get('batch_id')!r} does not match {batch_id!r}."
+            )
         try:
-            create_output = self._cli(
-                "datasets", "create", "-p", str(stage), "--dir-mode", "zip"
+            version_output = self._cli(
+                "datasets", "version", "-p", str(stage),
+                "-m", f"VISIONNEX batch {batch_id} chunk {chunk_index}",
+                "--dir-mode", "zip",
             )
-            print(
-                f"[kaggle-dataset] Created dataset {self.dataset_slug}: {create_output}",
-                flush=True,
-            )
-        except KaggleWorkerError as create_error:
-            # The configured dataset is normally persistent. If create cannot
-            # create it (most commonly because it already exists), publish this
-            # staged batch as a new version. Do not depend on Kaggle CLI wording
-            # such as "already exists" or a particular HTTP status code.
-            print(
-                f"[kaggle-dataset] Dataset create did not complete; "
-                f"trying version publication. create_error={create_error}",
-                flush=True,
-            )
-            try:
-                version_output = self._cli(
-                    "datasets", "version", "-p", str(stage),
-                    "-m", f"VISIONNEX {batch_id} chunk {chunk_index}",
-                    "--dir-mode", "zip",
-                )
-            except KaggleWorkerError as version_error:
-                raise KaggleWorkerError(
-                    "Kaggle dataset publication failed. "
-                    f"Create error: {create_error}. "
-                    f"Version error: {version_error}"
-                ) from version_error
-            print(
-                f"[kaggle-dataset] Published dataset version for batch={batch_id}: "
-                f"{version_output}",
-                flush=True,
-            )
+        except KaggleWorkerError as version_error:
+            raise KaggleWorkerError(
+                f"Failed to publish a fresh Kaggle dataset version for "
+                f"batch={batch_id} chunk={chunk_index}: {version_error}"
+            ) from version_error
+        print(
+            f"[kaggle-dataset] Published a NEW dataset version for "
+            f"batch={batch_id} chunk={chunk_index}; manifest videos="
+            f"{len(staged_manifest.get('videos', []))}: {version_output}",
+            flush=True,
+        )
         kernel_dir = self.repo_root / "kaggle_worker" / "kernel"
         metadata_path = kernel_dir / "kernel-metadata.json"
         metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
